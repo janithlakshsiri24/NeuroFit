@@ -43,3 +43,7 @@ Thumbs.db
 
 # Local video tooling/cache (not application source)
 /.video-tools/
+
+# Local archive of preserved non-runtime/reference/generated files
+/Extra/**
+!/Extra/.gitkeep

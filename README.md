@@ -1,6 +1,6 @@
 # NeuroFit
 
-NeuroFit is an advanced fitness-coaching mobile ecosystem combining real-time on-device computer vision pose analysis, physiological recovery readiness scoring, an offline-first training subsystem, and adaptive workout recommendations.
+NeuroFit is a Flutter fitness-coaching app with Firebase sign-in, Android Health Connect readiness inputs, on-device pose coaching, workout logging, and offline-first training data. FastAPI, PostgreSQL and MongoDB provide optional authenticated profile/history sync. Readiness and form cues are heuristics, not medical assessments.
 
 ---
 
@@ -9,10 +9,10 @@ NeuroFit is an advanced fitness-coaching mobile ecosystem combining real-time on
 ```
 ┌───────────────────────────────────────────────────────────────┐
 │                    Flutter Client (Mobile)                    │
-│   • On-device Google ML Kit MediaPipe Pose (33 keypoints)     │
-│   • Recovery Readiness Engine (HRV, Sleep, RHR, Stress)       │
+│   • On-device Google ML Kit pose landmarks                    │
+│   • Readiness heuristic (measured HRV, sleep; optional stress)│
 │   • Embedded YouTube Video Guidance with Android PiP          │
-│   • Offline-First Training Engine (CRDT/Append-only sync)     │
+│   • Offline operation log with field-level conflict tracking  │
 │   • Interactive Progression Charts (e1RM, Volume, Weight)     │
 │   • Superset Execution Ordering & Cardio Distance Tracking    │
 │   • SQLite / SharedPreferences local persistence              │
@@ -27,14 +27,15 @@ NeuroFit is an advanced fitness-coaching mobile ecosystem combining real-time on
 │   • /api/training   : Append-only operation sync              │
 │   • /api/guidance   : YouTube cached video assignments        │
 │   • /api/passkeys   : FIDO2 / WebAuthn authentication         │
-│   • /api/coach      : Optional AI Coach drafting              │
+│   • /api/training/coach : Optional AI Coach drafting           │
 └───────────────────┬───────────────────────┬───────────────────┘
                     │                       │
                     ▼                       ▼
       ┌─────────────────────────┐ ┌─────────────────────────┐
       │   PostgreSQL Database   │ │    MongoDB Database     │
       │  Structured user        │ │  Time-series workout    │
-      │  profiles & auth keys   │ │  sessions, readiness    │
+      │  user profiles          │ │  sessions, readiness,    │
+      │                         │ │  operations and consent  │
       └─────────────────────────┘ └─────────────────────────┘
 ```
 
@@ -43,22 +44,23 @@ NeuroFit is an advanced fitness-coaching mobile ecosystem combining real-time on
 
 ## Specialized Documentation & Guides
 
-- [TRAINING_IMPLEMENTATION.md](file:///c:/Users/user/Desktop/NeuroFit/TRAINING_IMPLEMENTATION.md): Deep-dive into the offline training subsystem, exercise provenance (1,324 datase
-t records), 1RM math, superset ordering, and progression charts.
-- [AUTH_SETUP.md](file:///c:/Users/user/Desktop/NeuroFit/neurofit_app/AUTH_SETUP.md): Firebase Authentication, OAuth providers (Google, Apple, Facebook), and passkey domain association setup.
-- [YOUTUBE_PLAYBACK.md](file:///c:/Users/user/Desktop/NeuroFit/backend/fastapi/YOUTUBE_PLAYBACK.md): YouTube iframe player integration, Picture-in-Picture constraints, and batch tutorial assignment pipeline (`assign_tutorials.py`).
+- [Credentials and API keys](01_CREDENTIALS_AND_API_KEYS.md) — credential locations, required variables and safe setup (never contains secret values).
+- [System architecture and workflow](02_SYSTEM_ARCHITECTURE_AND_WORKFLOW.md) — implemented architecture, data flow, APIs, setup, verification and known limits.
+- [Training implementation](TRAINING_IMPLEMENTATION.md) — offline training subsystem and sync behavior.
+- [Authentication setup](neurofit_app/AUTH_SETUP.md) — Firebase providers and passkey setup.
+- [YouTube playback](backend/fastapi/YOUTUBE_PLAYBACK.md) — tutorial playback and assignment pipeline.
 
 ---
 
 ## Key Features
 
-1. **AI Vision Coach (`neurofit_app/lib/screens/vision_coach`)**:
-   - 33-point body keypoint tracking with throttled real-time camera inference (10 FPS).
-   - Biomechanical angle calculation, rep cadence timing, and posture correction feedback for squats, push-ups, and planks.
+1. **AI Vision Coach (`neurofit_app/lib/screens/vision_coach_hud.dart`)**:
+   - Camera pose landmarks with throttled inference (targeted at 10 FPS by the app throttle).
+   - 2D angle/visibility rules, rep counting and posture cues for supported movements; not validated as clinical biomechanics.
 
 2. **Physiological Recovery Engine (`neurofit_app/lib/providers/health_provider.dart`)**:
-   - Composite scoring combining HRV, sleep duration, resting heart rate, and stress.
-   - Dynamically scales workout intensity recommendations.
+   - Averages available HRV, sleep and optional stress components; measured resting heart rate adjusts the result.
+   - Reports missing inputs and feeds daily workout intensity recommendations; the heuristic is not a validated physiological model.
 
 3. **Advanced Offline Training Subsystem (`neurofit_app/lib/training`)**:
    - **1,324 Exercise Catalog** bundled locally from the MIT-licensed exercises-dataset.
