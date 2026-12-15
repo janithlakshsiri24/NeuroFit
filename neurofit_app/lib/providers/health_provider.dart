@@ -1,0 +1,177 @@
+import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../models/biometric_data.dart';
+import '../models/readiness_score.dart';
+import '../services/health_connect_service.dart';
+import '../services/workout_session_store.dart';
+
+class HealthProvider extends ChangeNotifier {
+  final HealthConnectService _healthService = HealthConnectService();
+  final WorkoutSessionStore _localStore = WorkoutSessionStore();
+  ReadinessScore? _readinessScore;
+  List<BiometricData> _biometricHistory = [];
+  final List<ReadinessScore> _readinessHistory = [];
+  bool _isLoading = false;
+  bool _isConnected = false;
+  bool _isAvailable = false;
+  bool _syncEnabled = true;
+  bool _healthDataConsent = false;
+  String? _activeUserId;
+
+  ReadinessScore? get readinessScore => _readinessScore;
+  List<BiometricData> get biometricHistory => _biometricHistory;
+  List<ReadinessScore> get readinessHistory => _readinessHistory;
+  bool get isLoading => _isLoading;
+  bool get isConnected => _isConnected;
+  bool get syncEnabled => _syncEnabled && _healthDataConsent;
+  bool get hasHealthDataConsent => _healthDataConsent;
+
+  Future<List<ReadinessScore>> loadReadinessHistory() async {
+    final userId = _activeUserId ?? _currentUid ?? 'local-user';
+    final stored = await _localStore.readinessHistoryFor(userId);
+    String dayKey(ReadinessScore score) =>
+        '${score.date.year}-${score.date.month}-${score.date.day}';
+    final byDate = <String, ReadinessScore>{
+      for (final score in stored) dayKey(score): score,
+      for (final score in _readinessHistory) dayKey(score): score,
+      if (_readinessScore != null) dayKey(_readinessScore!): _readinessScore!,
+    };
+    return byDate.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  String get connectionStatus {
+    if (!_isAvailable) return 'Health Connect is unavailable on this device.';
+    if (!_isConnected) return 'Health permissions are not granted.';
+    if (_readinessScore?.score == null) {
+      return 'No recent readiness signals are available.';
+    }
+    return 'Health data synced';
+  }
+
+  Future<void> initialize({String? userId}) async {
+    _isLoading = true;
+    notifyListeners();
+
+    final uid = userId ?? _currentUid ?? _activeUserId;
+    if (_activeUserId != null && _activeUserId != uid) {
+      _readinessScore = null;
+      _readinessHistory.clear();
+      _biometricHistory = [];
+    }
+    _activeUserId = uid;
+    final prefs = await SharedPreferences.getInstance();
+    _healthDataConsent = uid != null
+        ? prefs.getBool('neurofit_health_data_consent_$uid') ?? false
+        : false;
+
+    _isAvailable = _syncEnabled &&
+        _healthDataConsent &&
+        await _healthService.isAvailable();
+    _isConnected = false;
+    if (_isAvailable) {
+      _isConnected = await _healthService.requestPermissions();
+      if (_isConnected) await refreshReadinessScore();
+    }
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  Future<void> setSyncEnabled(bool enabled) async {
+    _syncEnabled = enabled;
+    if (!enabled) {
+      _isConnected = false;
+      _isAvailable = false;
+      _readinessScore = null;
+      notifyListeners();
+      return;
+    }
+    await initialize();
+  }
+
+  Future<void> setHealthDataConsent(bool accepted,
+      {String? userId, bool requestPermissions = true}) async {
+    final uid = userId ?? _activeUserId ?? _currentUid;
+    _activeUserId = uid;
+    if (uid != null) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('neurofit_health_data_consent_$uid', accepted);
+    }
+    _healthDataConsent = accepted;
+    if (!accepted) {
+      _isConnected = false;
+      _isAvailable = false;
+      _readinessScore = null;
+      _biometricHistory = [];
+      notifyListeners();
+      return;
+    }
+    if (requestPermissions) {
+      await initialize(userId: uid);
+    } else {
+      _isAvailable = false;
+      _isConnected = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshReadinessScore() async {
+    if (!_healthDataConsent) {
+      _readinessScore = null;
+      notifyListeners();
+      return;
+    }
+    _isLoading = true;
+    notifyListeners();
+    try {
+      _readinessScore = await _healthService.calculateReadinessScore();
+      if (_readinessScore?.score != null) {
+        final localUserId = _activeUserId ?? _currentUid ?? 'local-user';
+        try {
+          await _localStore.saveReadinessScore(localUserId, _readinessScore!);
+        } catch (error) {
+          debugPrint('Readiness score could not be cached locally: $error');
+        }
+      }
+    } catch (_) {
+      _readinessScore = null;
+    }
+    if (_readinessScore?.score != null) _readinessHistory.add(_readinessScore!);
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  String? get _currentUid {
+    try {
+      return FirebaseAuth.instance.currentUser?.uid;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> fetchBiometricHistory({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    if (!_healthDataConsent) {
+      _biometricHistory = [];
+      notifyListeners();
+      return;
+    }
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      _biometricHistory = await _healthService.fetchBiometricData(
+        startDate: startDate,
+        endDate: endDate,
+      );
+    } catch (_) {
+      _biometricHistory = [];
+    }
+
+    _isLoading = false;
+    notifyListeners();
+  }
+}

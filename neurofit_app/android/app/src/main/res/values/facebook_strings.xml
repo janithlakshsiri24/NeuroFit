@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Replace these setup placeholders with values from Meta App Settings. -->
+    <string name="facebook_app_id">841123515763141</string>
+    <string name="facebook_client_token">ffa839766885e0e0283ff006fd08b67b</string>
+    <string name="fb_login_protocol_scheme">fb841123515763141</string>
+</resources>

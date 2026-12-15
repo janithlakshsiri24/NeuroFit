@@ -1,0 +1,45 @@
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+!**/.env.example
+*.env.local
+*.secret
+**/service-account*.json
+**/*adminsdk*.json
+**/secrets/
+**/*.jks
+**/*.keystore
+**/key.properties
+
+# Flutter / Dart generated output
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.pub-cache/
+**/.pub/
+**/build/
+
+# Python generated output
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.venv/
+**/venv/
+
+# Node dependencies and generated output
+**/node_modules/
+**/coverage/
+
+# Local IDE / OS files
+**/.idea/
+**/.vscode/
+**/.DS_Store
+**/run_err.txt
+**/run_log.txt
+Thumbs.db
+
+# Local video tooling/cache (not application source)
+/.video-tools/

@@ -1,0 +1,66 @@
+name: neurofit_app
+description: AI-powered smart fitness ecosystem
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  provider: ^6.1.2
+  http: ^1.2.1
+  google_fonts: ^8.0.0
+  fl_chart: ^0.69.0
+  camera: ^0.11.0
+  google_mlkit_pose_detection: ^0.13.0
+  health: ^12.1.0
+  google_sign_in: ^6.2.1
+  firebase_core: ^3.1.0
+  firebase_auth: ^5.1.0
+  flutter_facebook_auth: ^7.3.2
+  sqflite: ^2.4.2
+  http_parser: ^4.0.0
+  path_provider: ^2.1.3
+  intl: ^0.20.2
+  shared_preferences: ^2.2.3
+  permission_handler: ^11.3.1
+  url_launcher: ^6.1.14
+  flutter_localizations:
+    sdk: flutter
+  file_picker: ^8.1.7
+  csv: ^6.0.0
+  xml: ^6.5.0
+  pdf: ^3.11.1
+  printing: ^5.13.4
+  share_plus: ^10.1.4
+  video_player: ^2.9.2
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+  passkeys: ^2.23.1
+  youtube_player_iframe: 5.2.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  integration_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/images/Male/
+    - assets/images/Female/
+    - assets/images/Body Shape/
+    - assets/images/Body You Want/
+    - assets/icons/
+    - assets/data/
+    - assets/guides/pushups/
+    - assets/guides/bodyweight_squat/
+    - assets/guides/chair_bench_dips/
+    - assets/guides/forward_lunges/
+    - assets/guides/plank_hold/
+    - assets/guides/mountain_climbers/

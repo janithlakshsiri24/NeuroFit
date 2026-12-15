@@ -1,0 +1,24 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "neurofit-b526e",
+          "appId": "1:796393301925:android:7b8bc3979cf8fa3905ea4c",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "neurofit-b526e",
+          "configurations": {
+            "android": "1:796393301925:android:7b8bc3979cf8fa3905ea4c",
+            "ios": "1:796393301925:ios:095907a4f2c3878005ea4c",
+            "web": "1:796393301925:web:b6cc0d8ba496816305ea4c",
+            "windows": "1:796393301925:web:c2936d6493bb6ccf05ea4c"
+          }
+        }
+      }
+    }
+  }
+}
