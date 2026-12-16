@@ -322,13 +322,55 @@ $ flutter analyze
 72 issues found.                        # 0 errors, 0 warnings; 2 fewer than phase 2
 ```
 
+### Phase 4 — API, integration and infrastructure — VERIFIED
+
+| ID | Change | Status |
+|---|---|---|
+| INF-1 | Postgres and MongoDB are published on `127.0.0.1` only. They were published on all interfaces, which exposed both databases to anything that could reach the host. The published host ports are now configurable (`POSTGRES_HOST_PORT`, `MONGO_HOST_PORT`, `API_HOST_PORT`) so the stack can run alongside another local database instead of failing to bind. | VERIFIED |
+| INF-2 | Health conditions on both databases, with `depends_on: condition: service_healthy`, so the API no longer starts against a database that is not accepting connections, and `restart: unless-stopped` on every service. | VERIFIED |
+| INF-3 | The image runs as unprivileged `appuser` (uid 10001), declares a `HEALTHCHECK`, sets `PYTHONUNBUFFERED`, and starts uvicorn with `--proxy-headers`, without which the passkey rate limiter keys on the proxy address rather than the caller's. A `.dockerignore` keeps `.env`, caches, `.git` and any service-account key out of the build context. | VERIFIED |
+| INF-4 | The Firebase service-account key is mounted read-only at `/run/secrets/firebase`. `GOOGLE_APPLICATION_CREDENTIALS` previously named a path that was never present in the image, so Firebase credentials could not load however it was set. | VERIFIED |
+| INF-5 | `numpy` removed (nothing imports it) and `mcp` added (`training_mcp.py` imports `mcp.server.fastmcp` and it was missing from the image). | VERIFIED |
+| INF-6 | MongoDB authentication is available through `MONGO_ROOT_USERNAME` / `MONGO_ROOT_PASSWORD`, **off by default**. See the blocker below. | IN PROGRESS |
+
+**MongoDB authentication is deliberately not enabled.** MongoDB creates the root user only when the data directory is first initialised. Turning authentication on against the existing `backend_mongo_data` volume would not create the user, so the API would fail to authenticate; the only remedies are creating the user by hand or discarding the volume, and discarding it destroys local data. That is a destructive change to existing data and is not mine to make silently, so the switch is wired, documented in `.env.example`, and left off. Enabling it is a one-line change once the user confirms the volume may be recreated.
+
+**`/api/form/analyze` was kept, against the plan, and here is why.** The phase called for removing it as an unused route carrying a shared static token. Reading it changed the premise: `require_internal_service_token` compares with `hmac.compare_digest` and returns 503 when no token is configured, so it fails closed and is not the liability the finding described. What remains is an architectural argument — it duplicates the on-device pose analysis and has no client caller — which is a product decision rather than a defect. Deleting roughly 300 lines of tested code (`form_analyzer.py` plus 9 passing tests) on an architectural preference is not something to do unprompted, so the route stands and the decision is referred to the user.
+
+**Verification, and what it proves beyond this phase.** The stack was built and run in an isolated Compose project (`-p neurofit-verify`) on alternate ports, because another local stack was already bound to 5432 and 27017 and existing volumes hold data initialised with other credentials. Its throwaway volumes were then removed with `down -v`; the four pre-existing volumes and the running containers were left untouched.
+
+This is also the first real-MongoDB verification of the phase-1 index work: `/health` reported no `degraded_indexes` and startup logged no index conflict, which unit tests with a mocked driver could not establish. The phase-1 database retry and backoff was observed working as designed when the API met a Postgres volume whose password did not match.
+
+```
+$ docker compose config
+(valid; databases bound to host_ip 127.0.0.1, both dependants gated on service_healthy)
+
+$ docker compose -p neurofit-verify up --build -d
+Container neurofit-verify-postgres-1  Healthy
+Container neurofit-verify-mongodb-1   Healthy
+Container neurofit-verify-fastapi-1   Started
+
+$ curl 127.0.0.1:58000/health
+{"status":"healthy","service":"neurofit-api","postgresql":true,"mongodb":true}
+
+$ docker compose -p neurofit-verify exec fastapi id
+uid=10001(appuser) gid=999(appuser) groups=999(appuser)
+
+$ docker compose -p neurofit-verify ps
+fastapi   Up (healthy)    mongodb   Up (healthy)    postgres   Up (healthy)
+
+$ python -m unittest discover -s tests
+Ran 76 tests in 0.660s
+OK
+```
+
 | Phase | Status |
 |---|---|
 | 0 Baseline | VERIFIED |
 | 1 Critical stability and security | VERIFIED |
 | 2 One training history | VERIFIED |
 | 3 Proposal conformance (safety rule, categories, signals) | VERIFIED |
-| 4 API, integration and infrastructure | NOT STARTED |
+| 4 API, integration and infrastructure | VERIFIED |
 | 4 Frontend features and workflow bugs | NOT STARTED |
 | 5 Auth, privacy and compliance | NOT STARTED |
 | 6 Continuous integration | NOT STARTED |

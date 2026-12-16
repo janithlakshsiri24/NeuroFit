@@ -1,36 +1,74 @@
+# Local development stack.
+#
+# Database ports are published on the loopback interface only. Previously they
+# were published on all interfaces, which exposed Postgres and MongoDB to
+# anything that could reach the host.
+#
+# The published host ports are configurable so this stack can run alongside
+# another local Postgres or MongoDB instead of failing to bind.
 services:
   postgres:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in backend/.env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/.env}
       POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in backend/.env}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./database/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   mongodb:
     image: mongo:7
+    restart: unless-stopped
+    # Authentication is opt-in. Setting MONGO_ROOT_USERNAME and
+    # MONGO_ROOT_PASSWORD in backend/.env enables it, but MongoDB only creates
+    # that user when the data directory is initialised, so an existing
+    # mongo_data volume will NOT gain the user and the API will fail to
+    # authenticate. Enabling auth on an existing volume therefore means either
+    # creating the user by hand or discarding the volume, which destroys local
+    # data -- do that deliberately, not as a side effect of this file.
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
     ports:
-      - "27017:27017"
+      - "127.0.0.1:${MONGO_HOST_PORT:-27017}:27017"
     volumes:
       - mongo_data:/data/db
       - ./database/mongodb/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   fastapi:
     build:
       context: .
       dockerfile: fastapi/Dockerfile
+    restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${API_HOST_PORT:-8000}:8000"
     depends_on:
-      - postgres
-      - mongodb
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
     environment:
       POSTGRES_DSN: ${POSTGRES_DSN:?Set POSTGRES_DSN in backend/.env}
-      MONGODB_URI: mongodb://mongodb:27017/neurofit
+      # Falls back to the unauthenticated URI so an existing volume keeps
+      # working; set MONGODB_URI explicitly once auth is enabled.
+      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/neurofit}
+      ENV: ${ENV:-development}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
       FORM_ANALYSIS_INTERNAL_TOKEN: ${FORM_ANALYSIS_INTERNAL_TOKEN:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
@@ -42,7 +80,15 @@ services:
       COACH_MODEL: ${COACH_MODEL:-llama3.2}
       COACH_API_KEY: ${COACH_API_KEY:-}
       COACH_REQUESTS_PER_MINUTE: ${COACH_REQUESTS_PER_MINUTE:-20}
+      # Path *inside the container*. The file itself is mounted below; the
+      # variable used to name a path that was never present in the image, so
+      # Firebase credentials could not load however it was set.
       GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+    volumes:
+      # Mount the service-account key read-only when one is configured.
+      # FIREBASE_CREDENTIALS_FILE is a path on the host; leave it unset and the
+      # mount resolves to an empty placeholder directory instead.
+      - ${FIREBASE_CREDENTIALS_FILE:-./fastapi/.firebase-credentials-placeholder}:/run/secrets/firebase:ro
 
 volumes:
   postgres_data:

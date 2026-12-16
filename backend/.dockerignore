@@ -1,0 +1,17 @@
+# Keep build context small and secrets out of the image.
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.mypy_cache/
+.env
+.env.*
+!.env.example
+**/*.log
+.git/
+.gitignore
+README.md
+**/.venv/
+**/venv/
+# Service-account keys are mounted at run time, never baked in.
+**/*serviceAccount*.json
+**/*credentials*.json
