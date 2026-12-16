@@ -271,6 +271,8 @@ class TrainingStore extends ChangeNotifier {
   @visibleForTesting
   static set catalogForTesting(List<Record> value) => _catalogCache = value;
 
+  static Future<List<Record>> loadExerciseCatalog() => _loadCatalog();
+
   static Future<List<Record>> _loadCatalog() async {
     final cached = _catalogCache;
     if (cached != null) return cached;

@@ -17,6 +17,8 @@ class VisionCoachProvider extends ChangeNotifier {
   final bool _ownsTrainingStore;
   final RepCounter _repCounter = RepCounter();
   final FrameThrottle _frameThrottle = FrameThrottle();
+  final LandmarkSmoother _landmarkSmoother = LandmarkSmoother();
+  final HoldTracker _holdTracker = HoldTracker();
 
   bool _isCameraReady = false;
   bool _isAnalyzing = false;
@@ -27,6 +29,7 @@ class VisionCoachProvider extends ChangeNotifier {
   bool _isTutorialLoading = false;
   String? _currentExercise;
   String? _tutorialForIssue;
+  String? _tutorialExerciseName;
   int _tutorialRequestId = 0;
   String? _historyUserId;
   String? _historySessionId;
@@ -34,6 +37,7 @@ class VisionCoachProvider extends ChangeNotifier {
   String? _cameraError;
   bool _disposed = false;
   int get repetitionCount => _repCounter.count;
+  Duration get holdDuration => _holdTracker.elapsed;
 
   bool get isCameraReady => _isCameraReady;
   bool get isAnalyzing => _isAnalyzing;
@@ -42,6 +46,7 @@ class VisionCoachProvider extends ChangeNotifier {
   Map<String, String>? get currentTutorial => _currentTutorial;
   bool get isProcessing => _isProcessing;
   bool get isTutorialLoading => _isTutorialLoading;
+  String? get tutorialExerciseName => _tutorialExerciseName;
   String? get currentExercise => _currentExercise;
   List<PoseLandmark> get poseLandmarks =>
       _mediaPipeService.currentLandmarks ?? const [];
@@ -132,6 +137,8 @@ class VisionCoachProvider extends ChangeNotifier {
     _tutorialForIssue = null;
     _corrections = [];
     _repCounter.reset();
+    _landmarkSmoother.reset();
+    _holdTracker.reset();
     _frameThrottle.reset();
     _lastCorrectionAt = null;
     _isAnalyzing = true;
@@ -141,6 +148,7 @@ class VisionCoachProvider extends ChangeNotifier {
 
   void stopAnalysis() {
     _isAnalyzing = false;
+    _holdTracker.update(aligned: false, at: DateTime.now());
     _currentExercise = null;
     _lastCorrection = null;
     _tutorialRequestId++;
@@ -168,18 +176,27 @@ class VisionCoachProvider extends ChangeNotifier {
       if (!_isAnalyzing) return;
       if (landmarks.isEmpty) {
         _lastCorrection = null;
+        _holdTracker.update(aligned: false, at: DateTime.now());
         _notify();
         return;
       }
+      final stableLandmarks = _landmarkSmoother.smooth(landmarks);
       final exercise = _currentExercise ?? 'current_exercise';
-      _repCounter.update(exercise, landmarks);
+      _repCounter.update(exercise, stableLandmarks);
 
-      final correction = _mediaPipeService.checkForm(exercise, landmarks);
+      final correction = _mediaPipeService.checkForm(exercise, stableLandmarks);
       if (correction == null) {
         _notify();
         return;
       }
       _lastCorrection = correction;
+      if (ExerciseFormRuleRegistry.forName(exercise)?.archetype ==
+          MovementArchetype.isometricHold) {
+        _holdTracker.update(
+          aligned: correction.issue == 'Form looks good',
+          at: DateTime.now(),
+        );
+      }
       final now = DateTime.now();
       if (correction.severity != 'info' &&
           (_corrections.isEmpty ||
@@ -205,12 +222,27 @@ class VisionCoachProvider extends ChangeNotifier {
 
   Future<void> _fetchTutorialForCorrection(FormCorrection correction) async {
     final requestId = ++_tutorialRequestId;
+    _tutorialExerciseName = correction.exerciseName;
+    _currentTutorial = null;
     _isTutorialLoading = true;
     _notify();
     final tutorial = await _youTubeService.searchExerciseTutorial(
       correction.exerciseName,
       issue: correction.issue,
     );
+    if (_disposed || requestId != _tutorialRequestId) return;
+    _currentTutorial = tutorial;
+    _isTutorialLoading = false;
+    _notify();
+  }
+
+  Future<void> loadExerciseTutorial(String exerciseName) async {
+    final requestId = ++_tutorialRequestId;
+    _tutorialExerciseName = exerciseName;
+    _currentTutorial = null;
+    _isTutorialLoading = true;
+    _notify();
+    final tutorial = await _youTubeService.searchExerciseTutorial(exerciseName);
     if (_disposed || requestId != _tutorialRequestId) return;
     _currentTutorial = tutorial;
     _isTutorialLoading = false;

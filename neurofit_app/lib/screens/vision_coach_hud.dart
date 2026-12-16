@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/vision_coach_provider.dart';
 import '../services/mediapipe_service.dart';
-import '../services/workout_catalog_service.dart';
 import '../training/training_store.dart';
 import '../theme/neurofit_theme.dart';
 import 'workout/youtube_tutorial_player.dart';
@@ -33,33 +32,124 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
   late String _exerciseName;
 
   List<String> get _exerciseOptions {
-    final names = <String>{
-      for (final category in WorkoutCatalogService.categories)
-        for (final plan in category.plans)
-          for (final exercise in plan.exercises)
-            exercise.name.trim(),
-    };
-    // These are also offered by the adaptive/home plans and the current rule
-    // engine understands their movement families.
-    names.addAll(const [
-      'Squat',
-      'Push-up',
-      'Plank',
-      'Lunge',
-      'Bodyweight Squats',
-      'Forward Lunges',
-      'Mountain Climbers',
-    ]);
+    final names = ExerciseFormRuleRegistry.rulesByName.values
+        .map((rule) => rule.exerciseName.trim())
+        .toSet();
     return names.where((name) => name.isNotEmpty).toList()..sort();
   }
 
-  bool get _hasLiveAnalysis {
-    final name = _exerciseName.toLowerCase();
-    return name.contains('squat') ||
-        name.contains('push') ||
-        name.contains('plank') ||
-        name.contains('lunge');
+  Future<void> _openExercisePicker() async {
+    var query = '';
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: NeuroFitTokens.elevated,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final matches = _exerciseOptions
+              .where((name) =>
+                  name.toLowerCase().contains(query.trim().toLowerCase()))
+              .toList(growable: false);
+          return SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16,
+                  16 + MediaQuery.viewInsetsOf(sheetContext).bottom),
+              child: SizedBox(
+                height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Choose an exercise',
+                        style: TextStyle(
+                            color: NeuroFitTokens.textPrimary,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 12),
+                    TextField(
+                      autofocus: true,
+                      onChanged: (value) => setSheetState(() => query = value),
+                      style: const TextStyle(color: NeuroFitTokens.textPrimary),
+                      decoration: InputDecoration(
+                        hintText: 'Search all workout exercises',
+                        prefixIcon: const Icon(Icons.search),
+                        filled: true,
+                        fillColor: NeuroFitTokens.card,
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: matches.isEmpty
+                          ? const Center(
+                              child: Text('No matching exercise',
+                                  style: TextStyle(
+                                      color: NeuroFitTokens.textSecondary)))
+                          : ListView.builder(
+                              itemCount: matches.length,
+                              itemBuilder: (context, index) {
+                                final name = matches[index];
+                                final rule =
+                                    ExerciseFormRuleRegistry.forName(name);
+                                final tier = switch (rule?.supportTier) {
+                                  AnalysisSupportTier.fullLiveForm =>
+                                    'AI live form',
+                                  AnalysisSupportTier.tempoRepOnly =>
+                                    'Rep and tempo only',
+                                  AnalysisSupportTier.guidanceOnly ||
+                                  null =>
+                                    'Guidance only',
+                                };
+                                final view =
+                                    switch (rule?.requiredCameraAngle) {
+                                  RequiredCameraAngle.front => 'Front view',
+                                  RequiredCameraAngle.side => 'Side view',
+                                  RequiredCameraAngle.any || null => 'Any view',
+                                };
+                                return ListTile(
+                                  contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 2),
+                                  title: Text(name,
+                                      style: const TextStyle(
+                                          color: NeuroFitTokens.textPrimary)),
+                                  subtitle: Text('$tier • $view',
+                                      style: const TextStyle(
+                                          color: NeuroFitTokens.textSecondary)),
+                                  trailing: name == _exerciseName
+                                      ? const Icon(Icons.check,
+                                          color: NeuroFitTokens.cyan)
+                                      : null,
+                                  onTap: () => Navigator.pop(context, name),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (selected != null && mounted) {
+      setState(() => _exerciseName = selected);
+    }
   }
+
+  bool get _hasLiveAnalysis {
+    final tier = ExerciseFormRuleRegistry.forName(_exerciseName)?.supportTier;
+    return tier == AnalysisSupportTier.fullLiveForm ||
+        tier == AnalysisSupportTier.tempoRepOnly;
+  }
+
+  bool get _isHoldExercise =>
+      ExerciseFormRuleRegistry.forName(_exerciseName)?.archetype ==
+      MovementArchetype.isometricHold;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -71,8 +161,16 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
     super.initState();
     _exerciseName = widget.exerciseName;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) context.read<VisionCoachProvider>().initializeCamera();
+      if (!mounted) return;
+      context.read<VisionCoachProvider>().initializeCamera();
+      _loadReferenceExercises();
     });
+  }
+
+  Future<void> _loadReferenceExercises() async {
+    final records = await TrainingStore.loadExerciseCatalog();
+    ExerciseFormRuleRegistry.registerReferenceCatalog(records);
+    if (mounted) setState(() {});
   }
 
   @override
@@ -97,6 +195,48 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
     final correction = coach.lastCorrection;
     final alert = correction != null && correction.severity != 'info';
     final controller = coach.cameraController;
+    final rule = ExerciseFormRuleRegistry.forName(_exerciseName);
+    final profile = coach.isAnalyzing
+        ? PoseAnalyzer.cameraProfile(coach.poseLandmarks)
+        : CameraProfile.unknown;
+    final wrongView = (rule?.requiredCameraAngle == RequiredCameraAngle.side &&
+            profile == CameraProfile.frontFacing) ||
+        (rule?.requiredCameraAngle == RequiredCameraAngle.front &&
+            profile == CameraProfile.sideProfile);
+    final cameraViewWarning = wrongView
+        ? rule!.requiredCameraAngle == RequiredCameraAngle.side
+            ? 'Turn sideways to the camera for this movement.'
+            : 'Face the camera for this movement.'
+        : null;
+    final guidanceCue = rule?.supportTier == AnalysisSupportTier.tempoRepOnly
+        ? 'Rep and tempo tracking only; form is not graded. ${rule?.cameraAngleCue ?? ''}'
+        : rule?.cameraAngleCue ??
+            'Live checks are unavailable. Use the exercise guide.';
+    final shownCorrection =
+        rule?.supportTier == AnalysisSupportTier.tempoRepOnly &&
+                correction?.issue == 'Exercise not analyzed'
+            ? null
+            : correction;
+    final displayedCue = coach.cameraError ??
+        cameraViewWarning ??
+        (rule?.supportTier == AnalysisSupportTier.tempoRepOnly
+            ? guidanceCue
+            : shownCorrection?.correction ??
+                (!_hasLiveAnalysis
+                    ? guidanceCue
+                    : coach.isAnalyzing
+                        ? 'Keep your full body in frame'
+                        : 'Position your body in frame'));
+    final tierLabel = switch (rule?.supportTier) {
+      AnalysisSupportTier.fullLiveForm => 'AI LIVE FORM',
+      AnalysisSupportTier.tempoRepOnly => 'REP & TEMPO',
+      AnalysisSupportTier.guidanceOnly || null => 'GUIDANCE MODE',
+    };
+    final viewLabel = switch (rule?.requiredCameraAngle) {
+      RequiredCameraAngle.front => 'FRONT VIEW',
+      RequiredCameraAngle.side => 'SIDE VIEW',
+      RequiredCameraAngle.any || null => 'ANY VIEW',
+    };
     return Scaffold(
       backgroundColor: NeuroFitTokens.canvas,
       body: Stack(fit: StackFit.expand, children: [
@@ -115,7 +255,8 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                       mirror: coach.mirrorPreview))),
         SafeArea(
             child: Padding(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + widget.bottomOverlayPadding),
+          padding:
+              EdgeInsets.fromLTRB(16, 16, 16, 16 + widget.bottomOverlayPadding),
           child: Column(children: [
             _HudPill(
                 child: Row(children: [
@@ -140,30 +281,43 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                         style: const TextStyle(fontWeight: FontWeight.w700)),
                   ])),
               Text(
-                  '${coach.repetitionCount.toString().padLeft(2, '0')} / ${widget.targetReps}',
+                  _isHoldExercise &&
+                          rule?.supportTier == AnalysisSupportTier.fullLiveForm
+                      ? _formatDuration(coach.holdDuration)
+                      : rule?.supportTier == AnalysisSupportTier.guidanceOnly
+                          ? '--'
+                          : '${coach.repetitionCount.toString().padLeft(2, '0')} / ${widget.targetReps}',
                   style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w500,
                       fontFeatures: [FontFeature.tabularFigures()])),
               const SizedBox(width: 12),
             ])),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _CapabilityBadge(label: tierLabel),
+                  const SizedBox(width: 8),
+                  _CapabilityBadge(label: viewLabel),
+                ],
+              ),
+            ),
             if (!coach.isAnalyzing)
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: _HudPill(
                     child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: DropdownButton<String>(
-                    value: _exerciseName,
-                    isExpanded: true,
-                    underline: const SizedBox.shrink(),
-                    items: _exerciseOptions
-                        .map((name) =>
-                            DropdownMenuItem(value: name, child: Text(name)))
-                        .toList(),
-                    onChanged: (name) {
-                      if (name != null) setState(() => _exerciseName = name);
-                    },
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _openExercisePicker,
+                      icon: const Icon(Icons.search),
+                      label: Text(_exerciseName,
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
                   ),
                 )),
               ),
@@ -173,15 +327,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                 child: Padding(
                     padding: const EdgeInsets.all(14),
                     child: Column(children: [
-                      Text(
-                          coach.cameraError ??
-                          correction?.correction ??
-                              (!_hasLiveAnalysis
-                                  ? 'Live form checks are not available for this exercise yet. Use the exercise guide and form tips.'
-                                  :
-                              (coach.isAnalyzing
-                                  ? 'Keep your full body in frame'
-                                  : 'Position your body in frame')),
+                      Text(displayedCue,
                           maxLines: 2,
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -190,8 +336,25 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                               color: alert
                                   ? NeuroFitTokens.alert
                                   : NeuroFitTokens.textPrimary)),
+                      if (rule?.supportTier ==
+                              AnalysisSupportTier.guidanceOnly &&
+                          rule!.guidanceTips.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        for (final tip in rule.guidanceTips.take(3))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text('• $tip',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    color: NeuroFitTokens.textSecondary)),
+                          ),
+                      ],
                       const SizedBox(height: 12),
-                      if (coach.currentTutorial?['videoId'] != null)
+                      if (coach.tutorialExerciseName == _exerciseName &&
+                          coach.currentTutorial?['videoId'] != null)
                         TextButton.icon(
                           onPressed: () => Navigator.push(
                               context,
@@ -203,6 +366,27 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                           'Form tutorial'))),
                           icon: const Icon(Icons.play_circle_outline),
                           label: const Text('Watch form tutorial'),
+                        ),
+                      if (rule?.supportTier ==
+                              AnalysisSupportTier.guidanceOnly &&
+                          !(coach.tutorialExerciseName == _exerciseName &&
+                              coach.currentTutorial?['videoId'] != null))
+                        TextButton.icon(
+                          onPressed: coach.isTutorialLoading &&
+                                  coach.tutorialExerciseName == _exerciseName
+                              ? null
+                              : () => coach.loadExerciseTutorial(_exerciseName),
+                          icon: Icon(coach.isTutorialLoading &&
+                                  coach.tutorialExerciseName == _exerciseName
+                              ? Icons.hourglass_top
+                              : Icons.play_circle_outline),
+                          label: Text(coach.isTutorialLoading &&
+                                  coach.tutorialExerciseName == _exerciseName
+                              ? 'Finding demo…'
+                              : coach.tutorialExerciseName == _exerciseName &&
+                                      coach.currentTutorial != null
+                                  ? 'Retry demo search'
+                                  : 'Find demo video'),
                         ),
                       SizedBox(
                           width: double.infinity,
@@ -247,6 +431,34 @@ class _HudPill extends StatelessWidget {
                 ),
                 child: child)),
       );
+}
+
+class _CapabilityBadge extends StatelessWidget {
+  const _CapabilityBadge({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: NeuroFitTokens.card,
+          border: Border.all(color: NeuroFitTokens.borderTop),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Text(label,
+              style: const TextStyle(
+                  fontSize: 9,
+                  letterSpacing: 0.8,
+                  color: NeuroFitTokens.textSecondary)),
+        ),
+      );
+}
+
+String _formatDuration(Duration duration) {
+  final minutes = duration.inMinutes.toString().padLeft(2, '0');
+  final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
+  return '$minutes:$seconds';
 }
 
 class PoseSkeletonPainter extends CustomPainter {
