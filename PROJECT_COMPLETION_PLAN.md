@@ -395,3 +395,8 @@ The local post-phase-8 baseline was 106 passing Flutter tests, 76 passing backen
 - After these local changes, `flutter test` passes all 114 tests and `flutter analyze --no-fatal-infos` reports zero errors and zero warnings (74 info lints).
 - The Android application ID and Firebase registration both remain `com.example.neurofit_app`; release still uses debug signing. Do not change the package ID without registering the replacement in Firebase and updating `google-services.json`. A release signing key and the external provider credentials are not available in this repository.
 - GitHub CI remains blocked by the Git credential's missing workflow scope. The owner will update access later; no remote CI run can be claimed yet.
+
+### Further Phase 9–10 checks
+
+- Focused auth, privacy and reminder tests now also check that offline mode refuses cloud sign-in, refuses consent for an unauthenticated cloud account, and leaves new routine reminders off by default. All seven tests in those three files pass.
+- The Android emulator was no longer connected during this follow-up, so the earlier emulator capture is the last device evidence. Live Firebase sign-in, Health Connect reads, movement accuracy, video playback and release signing are still unverified.

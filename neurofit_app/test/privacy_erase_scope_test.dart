@@ -15,6 +15,16 @@ class _Sessions extends WorkoutSessionStore {
 }
 
 void main() {
+  test('offline mode cannot record consent for a cloud account', () async {
+    SharedPreferences.setMockInitialValues({});
+    final privacy = PrivacyService();
+    await expectLater(
+      privacy.saveHealthConsent('firebase_user', true),
+      throwsStateError,
+    );
+    expect(await privacy.localHealthConsent('firebase_user'), isFalse);
+  });
+
   test('offline health consent is account scoped', () async {
     SharedPreferences.setMockInitialValues({});
     final privacy = PrivacyService();

@@ -15,4 +15,11 @@ void main() {
     expect(second.createdAt, first.createdAt);
     expect(await auth.restoreSession(), isNull);
   });
+
+  test('offline demo cannot silently use cloud sign-in methods', () async {
+    final auth = AuthService(firebaseAvailable: false);
+    await expectLater(auth.signInWithGoogle(), throwsStateError);
+    await expectLater(auth.signInWithApple(), throwsStateError);
+    await expectLater(auth.signInWithFacebook(), throwsStateError);
+  });
 }
