@@ -208,6 +208,7 @@ abstract final class ExerciseFormRuleRegistry {
     // Apparatus and body-position variants can hide key joints or materially
     // change the movement. Keep them in guidance mode until they have their
     // own validated rule rather than inheriting a superficially similar one.
+    final jumpingJacks = name.contains('jumping jack');
     final obscuredOrUnsupported = [
       'bench',
       'cable',
@@ -233,7 +234,9 @@ abstract final class ExerciseFormRuleRegistry {
       '21s',
       'pike',
       'balance',
-    ].any(normalizedDetails.contains);
+    ].any((token) =>
+        normalizedDetails.contains(token) &&
+        !(token == 'jump' && jumpingJacks));
     final liveRule = !obscuredOrUnsupported &&
         (name.contains('squat') ||
             name.contains('pushup') ||
