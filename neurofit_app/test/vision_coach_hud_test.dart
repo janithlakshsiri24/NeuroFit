@@ -24,6 +24,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('Preparing camera…'), findsOneWidget);
+    expect(find.byTooltip('Back from Vision Coach'), findsOneWidget);
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(scaffold.backgroundColor, NeuroFitVisionHudTokens.canvas);
     expect(find.byType(CameraPreview), findsNothing);
@@ -86,6 +87,7 @@ void main() {
     expect(find.text('AI Live Form'), findsOneWidget);
     expect(find.text('08 / 12'), findsOneWidget);
     expect(find.text('Stop form check'), findsOneWidget);
+    expect(find.byTooltip('Back from Vision Coach'), findsOneWidget);
     expect(find.text('Camera preview unavailable'), findsOneWidget);
     expect(find.byType(CameraPreview), findsNothing);
   });
@@ -180,10 +182,5 @@ class _HudVisionCoachProvider extends VisionCoachProvider {
   void stopAnalysis() {
     _analyzing = false;
     notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    super.dispose();
   }
 }

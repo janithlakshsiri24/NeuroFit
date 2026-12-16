@@ -128,6 +128,7 @@ class UiIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+        excludeSemantics: true,
         button: true,
         label: label,
         child: SizedBox.square(
@@ -214,6 +215,7 @@ class UiChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+        excludeSemantics: true,
         button: true,
         selected: selected,
         label: label,

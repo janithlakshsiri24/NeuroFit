@@ -85,7 +85,7 @@ abstract final class NeuroFitUiSpace {
   static const movementGridInset = 20.0;
   static const movementMarker = 9.0;
   static const movementPoint = 2.0;
-  static const chipHeight = 40.0;
+  static const chipHeight = 44.0;
   static const avatarHome = 40.0;
   static const avatarProfile = 72.0;
   static const buttonHeight = 52.0;
@@ -106,6 +106,25 @@ abstract final class NeuroFitUiSpace {
   static const statNumberLineHeight = 32.0;
   static const statNumberTracking = -0.28;
   static const title1Size = 28.0;
+  static const activitySkeletonTitleWidth = 220.0;
+  static const activitySkeletonFilterWidth = 190.0;
+  static const activitySkeletonCardWidth = 240.0;
+  static const activitySkeletonFilterHeight = 44.0;
+  static const activitySkeletonStatsHeight = 76.0;
+  static const activitySkeletonHeroHeight = 145.0;
+  static const activitySkeletonRowHeight = 96.0;
+  static const workoutSkeletonTitleWidth = 210.0;
+  static const workoutSkeletonCardHeight = 140.0;
+  static const hudPickerTitleSize = 18.0;
+  static const hudMicroLabelSize = 10.0;
+  static const hudRepCounterSize = 24.0;
+  static const hudCueTextSize = 15.0;
+  static const hudGuidanceTipSize = 12.0;
+  static const hudCapabilityBadgeSize = 9.0;
+  static const hudCapabilityBadgeTracking = 0.8;
+  static const hudMicroLabelTracking = 1.2;
+  static const hudPickerHeightFactor = 0.72;
+  static const hudBackdropBlur = 14.0;
 }
 
 abstract final class NeuroFitUiMotion {
@@ -145,7 +164,7 @@ abstract final class NeuroFitVisionHudTokens {
   static const text = Color(0xFFFFFFFF);
   static const textMuted = Color(0xFFB5B5B5);
   static const accent = Color(0xFFE8701A);
-  static const alert = Color(0xFFD93025);
+  static const alert = Color(0xFFFF4D6D);
 }
 
 /// Shared typography and light theme for Phase 2 gallery and Phase 3 screens.

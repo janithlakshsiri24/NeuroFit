@@ -60,16 +60,17 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
               padding: EdgeInsets.fromLTRB(16, 16, 16,
                   16 + MediaQuery.viewInsetsOf(sheetContext).bottom),
               child: SizedBox(
-                height: MediaQuery.sizeOf(sheetContext).height * 0.72,
+                height: MediaQuery.sizeOf(sheetContext).height *
+                    NeuroFitUiSpace.hudPickerHeightFactor,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('Choose an exercise',
                         style: TextStyle(
                             color: NeuroFitVisionHudTokens.text,
-                            fontSize: 18,
+                            fontSize: NeuroFitUiSpace.hudPickerTitleSize,
                             fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: NeuroFitUiSpace.s3),
                     TextField(
                       autofocus: true,
                       onChanged: (value) => setSheetState(() => query = value),
@@ -81,10 +82,11 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                         filled: true,
                         fillColor: NeuroFitVisionHudTokens.surfaceElevated,
                         border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                            borderRadius:
+                                BorderRadius.circular(NeuroFitUiRadius.sm)),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: NeuroFitUiSpace.s2),
                     Expanded(
                       child: matches.isEmpty
                           ? const Center(
@@ -299,9 +301,12 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
             _HudPill(
                 child: Row(children: [
               IconButton(
+                  tooltip: 'Back from Vision Coach',
                   onPressed: () => Navigator.maybePop(context),
-                  constraints:
-                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minWidth: NeuroFitUiSpace.touchTarget,
+                    minHeight: NeuroFitUiSpace.touchTarget,
+                  ),
                   icon: const Icon(Icons.arrow_back,
                       color: NeuroFitVisionHudTokens.text)),
               Expanded(
@@ -310,8 +315,9 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                       children: [
                     const Text('AI VISION COACH',
                         style: TextStyle(
-                            fontSize: 10,
-                            letterSpacing: 1.2,
+                            fontSize: NeuroFitUiSpace.hudMicroLabelSize,
+                            letterSpacing:
+                                NeuroFitUiSpace.hudMicroLabelTracking,
                             color: NeuroFitVisionHudTokens.accent)),
                     Text(_exerciseName,
                         maxLines: 1,
@@ -328,29 +334,30 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                           ? '--'
                           : '${coach.repetitionCount.toString().padLeft(2, '0')} / ${widget.targetReps}',
                   style: const TextStyle(
-                      fontSize: 24,
+                      fontSize: NeuroFitUiSpace.hudRepCounterSize,
                       fontWeight: FontWeight.w500,
                       color: NeuroFitVisionHudTokens.accent,
                       fontFeatures: [FontFeature.tabularFigures()])),
-              const SizedBox(width: 12),
+              const SizedBox(width: NeuroFitUiSpace.s3),
             ])),
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: NeuroFitUiSpace.s2),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   _CapabilityBadge(label: tierLabel),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: NeuroFitUiSpace.s2),
                   _CapabilityBadge(label: viewLabel),
                 ],
               ),
             ),
             if (!coach.isAnalyzing)
               Padding(
-                padding: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.only(top: NeuroFitUiSpace.s3),
                 child: _HudPill(
                     child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: NeuroFitUiSpace.s4),
                   child: SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
@@ -372,13 +379,13 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
             const WellnessDisclaimer(),
             _HudPill(
                 child: Padding(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(NeuroFitUiSpace.s4),
                     child: Column(children: [
                       Text(displayedCue,
                           maxLines: 2,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                              fontSize: 15,
+                              fontSize: NeuroFitUiSpace.hudCueTextSize,
                               fontWeight: FontWeight.w700,
                               color: alert
                                   ? NeuroFitVisionHudTokens.alert
@@ -401,20 +408,22 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                       if (rule?.supportTier ==
                               AnalysisSupportTier.guidanceOnly &&
                           rule!.guidanceTips.isNotEmpty) ...[
-                        const SizedBox(height: 8),
+                        const SizedBox(height: NeuroFitUiSpace.s2),
                         for (final tip in rule.guidanceTips.take(3))
                           Padding(
-                            padding: const EdgeInsets.only(top: 4),
+                            padding:
+                                const EdgeInsets.only(top: NeuroFitUiSpace.s1),
                             child: Text('• $tip',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
-                                    fontSize: 12,
+                                    fontSize:
+                                        NeuroFitUiSpace.hudGuidanceTipSize,
                                     color: NeuroFitVisionHudTokens.textMuted)),
                           ),
                       ],
-                      const SizedBox(height: 12),
+                      const SizedBox(height: NeuroFitUiSpace.s3),
                       if (coach.tutorialExerciseName == _exerciseName &&
                           coach.currentTutorial?['videoId'] != null)
                         TextButton.icon(
@@ -475,7 +484,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                   },
                             style: FilledButton.styleFrom(
                               backgroundColor: NeuroFitVisionHudTokens.accent,
-                              foregroundColor: NeuroFitVisionHudTokens.text,
+                              foregroundColor: NeuroFitUiTokens.ink,
                               minimumSize: const Size.fromHeight(52),
                             ),
                             child: Text(coach.isAnalyzing
@@ -500,7 +509,10 @@ class _HudPill extends StatelessWidget {
   Widget build(BuildContext context) => ClipRRect(
         borderRadius: BorderRadius.circular(NeuroFitUiRadius.lg),
         child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+            filter: ImageFilter.blur(
+              sigmaX: NeuroFitUiSpace.hudBackdropBlur,
+              sigmaY: NeuroFitUiSpace.hudBackdropBlur,
+            ),
             child: Container(
                 decoration: BoxDecoration(
                   color: NeuroFitVisionHudTokens.surface,
@@ -520,14 +532,15 @@ class _CapabilityBadge extends StatelessWidget {
         decoration: BoxDecoration(
           color: NeuroFitVisionHudTokens.surfaceElevated,
           border: Border.all(color: NeuroFitVisionHudTokens.border),
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(NeuroFitUiRadius.pill),
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          padding: const EdgeInsets.symmetric(
+              horizontal: NeuroFitUiSpace.s3, vertical: NeuroFitUiSpace.s1),
           child: Text(label,
               style: const TextStyle(
-                  fontSize: 9,
-                  letterSpacing: 0.8,
+                  fontSize: NeuroFitUiSpace.hudCapabilityBadgeSize,
+                  letterSpacing: NeuroFitUiSpace.hudCapabilityBadgeTracking,
                   color: NeuroFitVisionHudTokens.textMuted)),
         ),
       );

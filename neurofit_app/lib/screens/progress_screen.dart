@@ -99,19 +99,27 @@ class _ProgressScreenState extends State<ProgressScreen> {
             children: [
               UiText('Activity', style: UiTextStyle.display),
               SizedBox(height: NeuroFitUiSpace.s1),
-              UiSkeletonBlock(width: 220),
+              UiSkeletonBlock(
+                  width: NeuroFitUiSpace.activitySkeletonTitleWidth),
               SizedBox(height: NeuroFitUiSpace.s3),
-              UiSkeletonBlock(width: 190, height: 42),
+              UiSkeletonBlock(
+                width: NeuroFitUiSpace.activitySkeletonFilterWidth,
+                height: NeuroFitUiSpace.activitySkeletonFilterHeight,
+              ),
               SizedBox(height: NeuroFitUiSpace.s2),
-              UiSkeletonBlock(width: 240),
+              UiSkeletonBlock(width: NeuroFitUiSpace.activitySkeletonCardWidth),
               SizedBox(height: NeuroFitUiSpace.s4),
-              UiSkeletonBlock(height: 76),
+              UiSkeletonBlock(
+                  height: NeuroFitUiSpace.activitySkeletonStatsHeight),
               SizedBox(height: NeuroFitUiSpace.s4),
-              UiSkeletonBlock(height: 145),
+              UiSkeletonBlock(
+                  height: NeuroFitUiSpace.activitySkeletonHeroHeight),
               SizedBox(height: NeuroFitUiSpace.s4),
-              UiSkeletonBlock(height: 96),
+              UiSkeletonBlock(
+                  height: NeuroFitUiSpace.activitySkeletonRowHeight),
               SizedBox(height: NeuroFitUiSpace.s3),
-              UiSkeletonBlock(height: 96),
+              UiSkeletonBlock(
+                  height: NeuroFitUiSpace.activitySkeletonRowHeight),
             ],
           ),
         ),

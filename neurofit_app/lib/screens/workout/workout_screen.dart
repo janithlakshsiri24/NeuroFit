@@ -347,19 +347,25 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
 
   Widget _loadingView() => const UiScreen(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          UiSkeletonBlock(width: 210, height: 44),
+          UiSkeletonBlock(
+              width: NeuroFitUiSpace.workoutSkeletonTitleWidth,
+              height: NeuroFitUiSpace.buttonCompactHeight),
           SizedBox(height: NeuroFitUiSpace.s4),
-          UiSkeletonBlock(height: 96),
+          UiSkeletonBlock(height: NeuroFitUiSpace.activitySkeletonRowHeight),
           SizedBox(height: NeuroFitUiSpace.s4),
           Row(children: [
-            Expanded(child: UiSkeletonBlock(height: 44)),
+            Expanded(
+                child: UiSkeletonBlock(
+                    height: NeuroFitUiSpace.buttonCompactHeight)),
             SizedBox(width: NeuroFitUiSpace.s2),
-            Expanded(child: UiSkeletonBlock(height: 44)),
+            Expanded(
+                child: UiSkeletonBlock(
+                    height: NeuroFitUiSpace.buttonCompactHeight)),
           ]),
           SizedBox(height: NeuroFitUiSpace.s4),
-          UiSkeletonBlock(height: 140),
+          UiSkeletonBlock(height: NeuroFitUiSpace.workoutSkeletonCardHeight),
           SizedBox(height: NeuroFitUiSpace.s3),
-          UiSkeletonBlock(height: 140),
+          UiSkeletonBlock(height: NeuroFitUiSpace.workoutSkeletonCardHeight),
         ]),
       );
 
@@ -430,7 +436,12 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         data: NeuroFitUiTheme.light,
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+            padding: const EdgeInsets.fromLTRB(
+              NeuroFitUiSpace.screenPadding,
+              NeuroFitUiSpace.s2,
+              NeuroFitUiSpace.screenPadding,
+              NeuroFitUiSpace.screenPadding,
+            ),
             child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,8 +543,8 @@ class _CategoryCard extends StatelessWidget {
         onTap: onTap,
         child: Row(children: [
           Container(
-            width: 48,
-            height: 48,
+            width: NeuroFitUiSpace.touchTarget,
+            height: NeuroFitUiSpace.touchTarget,
             decoration: BoxDecoration(
               color: NeuroFitUiTokens.accentTint,
               borderRadius: BorderRadius.circular(NeuroFitUiRadius.md),
