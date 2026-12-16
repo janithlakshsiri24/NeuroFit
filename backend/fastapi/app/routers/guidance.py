@@ -5,8 +5,10 @@ import os
 import time
 from urllib.parse import urlencode
 import httpx
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from ..database.mongodb import mongodb
+from ..services.readiness_limits import enforce_rate_limit
+from .training import identity
 
 router = APIRouter(prefix="/api/guidance", tags=["guidance"])
 _cache = {}
@@ -14,8 +16,21 @@ _lock = asyncio.Lock()
 _last_search = 0.0
 
 @router.get("/videos")
-async def videos(exercise: str = Query(min_length=1, max_length=120), issue: str = Query(default="", max_length=160)):
+async def videos(
+    exercise: str = Query(min_length=1, max_length=120),
+    issue: str = Query(default="", max_length=160),
+    user: dict = Depends(identity),
+):
+    """Search tutorials for a signed-in user.
+
+    Authentication and a per-account limit are required because this route
+    spends the operator's YouTube quota and writes assignments to the database.
+    """
     global _last_search
+    await enforce_rate_limit(
+        user["uid"], "guidance", mongodb.db, max_requests=10,
+        message="Tutorial search limit reached; try again shortly",
+    )
     query = " ".join(f"{exercise} {issue} exercise proper form tutorial".split())
     fallback = "https://www.youtube.com/results?" + urlencode({"search_query": query})
     empty = {"videos": [], "searchUrl": fallback}
@@ -32,8 +47,12 @@ async def videos(exercise: str = Query(min_length=1, max_length=120), issue: str
         cached = _cache.get(query.casefold())
         if cached and time.monotonic() - cached[0] < 21600:
             return cached[1]
-        if time.monotonic() - _last_search < 5:
-            return {**empty, "status": "busy", "message": "Tutorial search is busy. Wait a few seconds and retry."}
+        # Space out calls to YouTube to protect the operator's quota. Callers
+        # wait their turn instead of being told the service is busy: the lock is
+        # already held here, and each account's own limit bounds the queue.
+        wait = 5 - (time.monotonic() - _last_search)
+        if wait > 0:
+            await asyncio.sleep(wait)
         _last_search = time.monotonic()
         try:
             async with httpx.AsyncClient(timeout=10) as client:

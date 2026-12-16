@@ -5,16 +5,31 @@ import os
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from webauthn import (generate_registration_options, generate_authentication_options,
                       verify_registration_response, verify_authentication_response)
 from webauthn.helpers import options_to_json, bytes_to_base64url, base64url_to_bytes
 from webauthn.helpers.structs import AuthenticatorSelectionCriteria, UserVerificationRequirement, ResidentKeyRequirement
 
+from ..database.mongodb import mongodb
+from ..services.readiness_limits import enforce_rate_limit
 from .training import identity, database, audit
 
 router = APIRouter(prefix="/api/passkeys", tags=["passkeys"])
+
+
+async def limit_by_caller(request: Request, route: str, max_requests: int) -> None:
+    """Rate limit an unauthenticated route by client address.
+
+    Passkey login cannot require a token, since obtaining one is its purpose.
+    Without a limit it is an unauthenticated write into MongoDB.
+    """
+    caller = request.client.host if request.client else "unknown"
+    await enforce_rate_limit(
+        caller, route, mongodb.db, max_requests=max_requests,
+        message="Too many passkey attempts; try again shortly",
+    )
 
 
 def configuration():
@@ -26,7 +41,10 @@ def configuration():
 
 
 class Ceremony(BaseModel):
-    requestId: str
+    # requestId is a 32-byte urlsafe token issued by this server. The credential
+    # shape is defined by WebAuthn and validated by the library that consumes
+    # it; overall size is bounded by the request limit in main.py.
+    requestId: str = Field(min_length=16, max_length=128)
     credential: dict
 
 
@@ -88,14 +106,16 @@ async def register_verify(request: Ceremony, user: dict = Depends(identity)):
 
 
 @router.post("/login/options")
-async def login_options():
+async def login_options(request: Request):
+    await limit_by_caller(request, "passkey.login.options", 20)
     rp, _ = configuration()
     return await challenge(generate_authentication_options(rp_id=rp,
         user_verification=UserVerificationRequirement.REQUIRED), None, "login")
 
 
 @router.post("/login/verify")
-async def login_verify(request: Ceremony):
+async def login_verify(request: Ceremony, http_request: Request):
+    await limit_by_caller(http_request, "passkey.login.verify", 20)
     rp, origins = configuration()
     row = await consume(request, "login")
     credential = await database().passkey_credentials.find_one({"credentialId": request.credential.get("id")})

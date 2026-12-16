@@ -1,6 +1,7 @@
 """Authenticated, append-only training synchronization and optional coaching."""
 import asyncio
 import json
+import logging
 import os
 import time
 from datetime import datetime, timezone
@@ -12,7 +13,27 @@ from pydantic import BaseModel, Field
 
 from ..database.mongodb import mongodb
 
+logger = logging.getLogger("neurofit.training")
+
 router = APIRouter(prefix="/api/training", tags=["training"])
+
+# A provider key must never travel over plaintext. Loopback is exempt because
+# it cannot leave the host, which is how a local Ollama is reached.
+_LOOPBACK_PREFIXES = ("http://127.0.0.1:", "http://localhost:", "http://[::1]:")
+
+
+def coach_endpoint() -> str:
+    return os.getenv("COACH_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")
+
+
+def assert_transport_is_safe(endpoint: str, key: str | None) -> None:
+    """Refuse to send a credential anywhere it could be read in transit."""
+    if endpoint.startswith(_LOOPBACK_PREFIXES):
+        return
+    if not endpoint.startswith("https://"):
+        raise HTTPException(503, "Use HTTPS for the AI provider")
+    if not key:
+        raise HTTPException(503, "The AI coach needs a provider key on the server")
 
 
 async def identity(authorization: str = Header(default="")) -> dict:
@@ -60,13 +81,21 @@ class SyncBatch(BaseModel):
 @router.post("/sync")
 async def synchronize(batch: SyncBatch, user: dict = Depends(identity)):
     db = database()
-    await db.training_operations.create_index([("uid", 1), ("id", 1)], unique=True)
-    await db.training_operations.create_index([("uid", 1), ("_id", 1)])
-    accepted = []
+    # Validate the whole batch first. Rejecting midway used to leave earlier
+    # operations written while the client was told only that the batch failed,
+    # so it could not tell what had been accepted.
+    documents = []
     for operation in batch.operations:
         document = operation.model_dump()
-        if len(json.dumps(document)) > 256_000:
-            raise HTTPException(413, "A training edit is too large")
+        if len(json.dumps(document, default=str)) > 256_000:
+            raise HTTPException(
+                413,
+                f"Training edit {document['id']} is too large; no edits in this batch were stored",
+            )
+        documents.append(document)
+
+    accepted = []
+    for document in documents:
         result = await db.training_operations.update_one(
             {"uid": user["uid"], "id": document["id"]},
             {"$setOnInsert": {**document, "uid": user["uid"],
@@ -100,7 +129,7 @@ async def audit(uid: str, action: str, subject: str):
 
 @router.get("/admin")
 async def admin(user: dict = Depends(identity)):
-    allowed = set(filter(None, os.getenv("ADMIN_UIDS", "").split(",")))
+    allowed = {uid.strip() for uid in os.getenv("ADMIN_UIDS", "").split(",") if uid.strip()}
     if user["uid"] not in allowed:
         raise HTTPException(403, "Administrator access is required")
     db = database()
@@ -136,13 +165,11 @@ class RoutineDraft(BaseModel):
 @router.post("/coach")
 async def coach(request: CoachRequest, user: dict = Depends(identity)):
     """Key and endpoint belong to the operator; never accept arbitrary URLs."""
+    enforce_coach_quota(user["uid"])
     import httpx
     key = os.getenv("COACH_API_KEY")
-    endpoint = os.getenv("COACH_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")
-    if not key and not endpoint.startswith("http://127.0.0.1:"):
-        raise HTTPException(503, "The AI coach needs a provider key on the server")
-    if not endpoint.startswith(("https://", "http://127.0.0.1:")):
-        raise HTTPException(503, "Use HTTPS for the AI provider")
+    endpoint = coach_endpoint()
+    assert_transport_is_safe(endpoint, key)
     prompt = (
         "Draft a conservative exercise routine for each training day. "
         "Return JSON only: {\"name\":str,\"explanation\":str,\"days\":["
@@ -170,8 +197,9 @@ async def coach(request: CoachRequest, user: dict = Depends(identity)):
 
 class CoachChatPayload(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
-    readiness_score: int | None = None
-    fitness_goal: str | None = None
+    # Both are interpolated into the system prompt, so both are bounded.
+    readiness_score: int | None = Field(default=None, ge=0, le=100)
+    fitness_goal: str | None = Field(default=None, max_length=120)
 
 
 # Per-user sliding window. Kept in memory on purpose: a single API process is the
@@ -202,13 +230,28 @@ async def coach_chat(request: CoachChatPayload, user: dict = Depends(identity)):
     enforce_coach_quota(user["uid"])
     import httpx
     key = os.getenv("COACH_API_KEY")
-    endpoint = os.getenv("COACH_BASE_URL", "http://127.0.0.1:11434/v1").rstrip("/")
+    endpoint = coach_endpoint()
+    # A score of 0 is a real measurement, so "is None" is the only safe test for
+    # absence here; `or` would read it as missing and invent a comfortable 75.
+    known_score = request.readiness_score is not None
+    goal = request.fitness_goal or "General Fitness"
     system_prompt = (
         "You are NeuroFit AI Coach, an expert sports scientist and biomechanist. "
-        f"The user's current readiness score is {request.readiness_score or 'Unknown'}/100 and their goal is {request.fitness_goal or 'General Fitness'}. "
-        "Provide concise, evidence-based training, technique, and recovery advice. Do not diagnose medical conditions."
+        f"The user's current readiness score is "
+        f"{request.readiness_score if known_score else 'Unknown'}/100 and their goal is {goal}. "
+        "Provide concise, evidence-based training, technique, and recovery advice. "
+        "Do not diagnose medical conditions."
     )
-    if endpoint and (key or endpoint.startswith("http://127.0.0.1:")):
+    try:
+        assert_transport_is_safe(endpoint, key)
+        configured = True
+    except HTTPException as error:
+        # Not an error the caller caused: the operator has not configured a
+        # provider this route may safely use, so answer from the local text.
+        logger.warning("Coach chat provider unusable: %s", error.detail)
+        configured = False
+
+    if configured:
         try:
             async with httpx.AsyncClient(timeout=10) as client:
                 res = await client.post(
@@ -224,31 +267,50 @@ async def coach_chat(request: CoachChatPayload, user: dict = Depends(identity)):
                         "max_tokens": 400,
                     },
                 )
-                if res.status_code == 200:
-                    data = res.json()
-                    reply = data["choices"][0]["message"]["content"]
-                    return {"reply": reply}
-        except Exception:
-            pass
+            if res.status_code == 200:
+                return {"reply": res.json()["choices"][0]["message"]["content"],
+                        "source": "provider"}
+            logger.warning("Coach provider returned HTTP %s", res.status_code)
+        except (httpx.HTTPError, KeyError, ValueError, TypeError) as error:
+            logger.warning("Coach provider call failed: %s", type(error).__name__)
 
-    score = request.readiness_score or 75
-    msg = request.message.lower()
-    if "squat" in msg or "knee" in msg:
-        reply = (
-            "**Squat Biomechanical Guidance**:\n"
-            "• Keep knees tracking over 2nd toe; avoid knee valgus.\n"
-            "• Reach parallel depth while maintaining a neutral spine.\n"
-            f"• With your readiness at {score}/100, keep working sets at RPE 7-8."
-        )
-    elif "readiness" in msg or "train" in msg or "score" in msg:
-        intensity = "High (85-90% 1RM)" if score >= 80 else "Moderate (70-80% 1RM)" if score >= 60 else "Active Recovery"
-        reply = f"Your readiness score is **{score}/100**. Prescribed intensity: **{intensity}**. Prioritize recovery and strict movement tempo."
+    return {**offline_coach_reply(request, known_score), "source": "offline"}
+
+
+def offline_coach_reply(request: CoachChatPayload, known_score: bool) -> dict:
+    """General guidance used when no AI provider is reachable.
+
+    It is returned with ``source: "offline"`` and says so in the text, so the
+    interface never presents it as a personalised answer. It avoids prescribing
+    loads, which is not something a static string can do responsibly.
+    """
+    prefix = "_Offline guidance — the AI coach is unavailable, so this is general advice._\n\n"
+    message = request.message.lower()
+    if known_score:
+        standing = f"Your most recent readiness score is {request.readiness_score}/100."
     else:
-        reply = (
-            f"**NeuroFit AI Coach Response**:\n"
-            f"• Goal: {request.fitness_goal or 'Athletic Development'}\n"
-            f"• Current Readiness: {score}/100\n"
-            "Prioritize progressive overload, 2-3 minutes rest between compound sets, and sufficient sleep for optimal autonomic recovery."
+        standing = "No readiness score has been recorded yet, so this is not tailored to today."
+
+    if "squat" in message or "knee" in message:
+        body = (
+            "**Squat technique**\n"
+            "• Let the knees track in line with the toes rather than falling inward.\n"
+            "• Go to a depth you can reach with a neutral spine, and no further.\n"
+            f"{standing} Judge effort by how the set feels and stop when form changes."
         )
-    return {"reply": reply}
+    elif "readiness" in message or "train" in message or "score" in message:
+        body = (
+            f"{standing}\n"
+            "A lower score is a reason to reduce volume or choose easier movements; "
+            "a higher one suggests your usual session is reasonable. "
+            "Open the Today tab for the plan matched to your current score."
+        )
+    else:
+        body = (
+            f"**Goal:** {request.fitness_goal or 'General fitness'}\n"
+            f"{standing}\n"
+            "Progress gradually, rest enough between hard sets, and prioritise sleep. "
+            "Ask again when the coach is back online for advice specific to you."
+        )
+    return {"reply": prefix + body}
 

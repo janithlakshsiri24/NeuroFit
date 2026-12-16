@@ -47,3 +47,6 @@ Thumbs.db
 # Local archive of preserved non-runtime/reference/generated files
 /Extra/**
 !/Extra/.gitkeep
+
+# Local plugin/skill archives (not application source)
+*.zip

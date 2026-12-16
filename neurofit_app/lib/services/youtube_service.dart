@@ -1,17 +1,28 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../config/constants.dart';
+import 'auth_token.dart';
 
 class YouTubeService {
   Future<List<Map<String, String>>> fetchRecommendedVideos(String query,
       {String? issue}) async {
     final response = await http
-        .get(Uri.parse('${AppConstants.apiBaseUrl}/guidance/videos').replace(
-            queryParameters: {
-              'exercise': query,
-              if (issue != null) 'issue': issue
-            }))
-        .timeout(const Duration(seconds: 15));
+        .get(
+            Uri.parse('${AppConstants.apiBaseUrl}/guidance/videos').replace(
+                queryParameters: {
+                  'exercise': query,
+                  if (issue != null) 'issue': issue
+                }),
+            // The route spends the operator's YouTube quota, so it requires a
+            // signed-in caller.
+            headers: await AuthToken.headers(json: false))
+        .timeout(const Duration(seconds: 25));
+    if (response.statusCode == 401) {
+      throw Exception('Sign in to search tutorials.');
+    }
+    if (response.statusCode == 429) {
+      throw Exception('Too many tutorial searches. Wait a moment and retry.');
+    }
     if (response.statusCode != 200)
       throw Exception('Tutorial lookup unavailable');
     final data = jsonDecode(response.body) as Map<String, dynamic>;

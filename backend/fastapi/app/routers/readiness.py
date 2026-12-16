@@ -1,12 +1,17 @@
-from fastapi import APIRouter, HTTPException, Depends
-from datetime import datetime
+from fastapi import APIRouter, HTTPException, Depends, Query
+from datetime import datetime, timezone
 from ..models.readiness import BiometricInput, ReadinessScore
 from ..services import readiness_engine
-from ..database.mongodb import mongodb
+from ..database.mongodb import mongodb, readiness_day
 from .training import identity
 from ..services.readiness_limits import enforce_readiness_limit
 
 router = APIRouter(prefix="/api/readiness", tags=["readiness"])
+
+
+def _now() -> datetime:
+    """Timestamps are UTC-aware so that the stored day is unambiguous."""
+    return datetime.now(timezone.utc)
 
 @router.post("/calculate", response_model=ReadinessScore)
 async def calculate_readiness(data: BiometricInput, user: dict = Depends(identity)):
@@ -18,24 +23,22 @@ async def calculate_readiness(data: BiometricInput, user: dict = Depends(identit
         sleep_hours=data.sleep_hours,
         stress_level=data.stress_level,
     )
-    score = ReadinessScore(
-        date=datetime.now(),
-        **result,
-    )
-    return score
+    moment = _now()
+    return ReadinessScore(date=moment, day=readiness_day(moment), **result)
 
 @router.get("/score", response_model=ReadinessScore)
 async def get_readiness_score(
-    hrv: float | None = None,
-    resting_hr: int | None = None,
-    sleep: float | None = None,
-    stress: int | None = None,
+    hrv: float | None = Query(default=None, ge=0, le=500),
+    resting_hr: int | None = Query(default=None, ge=20, le=250),
+    sleep: float | None = Query(default=None, ge=0, le=24),
+    stress: int | None = Query(default=None, ge=0, le=100),
     user: dict = Depends(identity),
 ):
     await enforce_readiness_limit(user["uid"], "score", mongodb.db)
     await require_health_data_consent(user["uid"])
     result = readiness_engine.calculate(hrv, resting_hr, sleep, stress)
-    return ReadinessScore(date=datetime.now(), **result)
+    moment = _now()
+    return ReadinessScore(date=moment, day=readiness_day(moment), **result)
 
 @router.post("/score", response_model=ReadinessScore)
 async def calculate_readiness_score(
@@ -51,7 +54,8 @@ async def calculate_readiness_score(
         sleep_hours=data.sleep_hours,
         stress_level=data.stress_level,
     )
-    score = ReadinessScore(date=datetime.now(), **result)
+    moment = _now()
+    score = ReadinessScore(date=moment, day=readiness_day(moment), **result)
     if mongodb.db is None:
         raise HTTPException(status_code=503, detail="MongoDB is unavailable")
     await mongodb.save_readiness_score(

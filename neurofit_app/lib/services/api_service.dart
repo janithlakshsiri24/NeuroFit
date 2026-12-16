@@ -5,25 +5,40 @@ import '../models/readiness_score.dart';
 import '../models/user_profile.dart';
 import '../models/workout_session.dart';
 import '../config/constants.dart';
+import 'auth_token.dart';
 
 class ApiService {
   static const String _baseUrl = AppConstants.apiBaseUrl;
+
+  /// Default timeout for every backend call made here.
+  ///
+  /// Without one, a request to an unreachable backend hangs until the platform
+  /// gives up, which left screens spinning with no error to show.
+  static const Duration timeout = Duration(seconds: 20);
+
   String? _authToken;
 
+  /// Overrides the token for a call, used by tests. Normal callers do not set
+  /// one: [_headers] fetches the signed-in user's current token.
   void setAuthToken(String token) {
     _authToken = token;
   }
 
-  Map<String, String> get _headers => {
+  Future<Map<String, String>> get _headers async {
+    if (_authToken != null) {
+      return {
         'Content-Type': 'application/json',
-        if (_authToken != null) 'Authorization': 'Bearer $_authToken',
+        'Authorization': 'Bearer $_authToken',
       };
+    }
+    return AuthToken.headers();
+  }
 
   Future<WorkoutPlan> fetchDailyWorkout(int readinessScore) async {
     final response = await http.get(
       Uri.parse('$_baseUrl/workout/recommend?score=$readinessScore'),
-      headers: _headers,
-    );
+      headers: await _headers,
+    ).timeout(timeout);
     if (response.statusCode == 200) {
       return WorkoutPlan.fromJson(json.decode(response.body));
     }
@@ -38,14 +53,14 @@ class ApiService {
   }) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/readiness/calculate'),
-      headers: _headers,
+      headers: await _headers,
       body: json.encode({
         'hrv_ms': hrv,
         'resting_hr': restingHr,
         'sleep_hours': sleepHours,
         'stress_level': stress,
       }),
-    );
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       throw Exception('Readiness calculation failed: ${response.statusCode}');
     }
@@ -56,9 +71,9 @@ class ApiService {
   Future<void> saveProfile(UserProfile profile) async {
     final response = await http.put(
       Uri.parse('$_baseUrl/users/profile'),
-      headers: _headers,
+      headers: await _headers,
       body: json.encode(profile.toJson()),
-    );
+    ).timeout(timeout);
     if (response.statusCode != 200 && response.statusCode != 201) {
       throw Exception('Profile sync failed: ${response.statusCode}');
     }
@@ -67,8 +82,8 @@ class ApiService {
   Future<UserProfile> fetchProfile(String userId) async {
     final response = await http.get(
       Uri.parse('$_baseUrl/users/$userId/profile'),
-      headers: _headers,
-    );
+      headers: await _headers,
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       throw Exception('Profile fetch failed: ${response.statusCode}');
     }
@@ -95,9 +110,9 @@ class ApiService {
   Future<void> startWorkoutSession(WorkoutSession session) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/workout/session'),
-      headers: _headers,
+      headers: await _headers,
       body: json.encode(session.toJson()),
-    );
+    ).timeout(timeout);
     if (response.statusCode != 201 && response.statusCode != 200) {
       throw Exception('Workout sync failed: ${response.statusCode}');
     }
@@ -106,9 +121,9 @@ class ApiService {
   Future<void> updateWorkoutSession(WorkoutSession session) async {
     final response = await http.put(
       Uri.parse('$_baseUrl/workout/session/${session.id}'),
-      headers: _headers,
+      headers: await _headers,
       body: json.encode(session.toJson()),
-    );
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       throw Exception('Workout sync failed: ${response.statusCode}');
     }
@@ -117,14 +132,14 @@ class ApiService {
   Future<void> saveReadinessScore(String userId, ReadinessScore score) async {
     final response = await http.post(
       Uri.parse('$_baseUrl/readiness/score?user_id=$userId'),
-      headers: _headers,
+      headers: await _headers,
       body: json.encode({
         'hrv_ms': score.hrv,
         'resting_hr': score.restingHr,
         'sleep_hours': score.sleepHours,
         'stress_level': score.stressLevel,
       }),
-    );
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       throw Exception('Readiness sync failed: ${response.statusCode}');
     }
@@ -137,8 +152,8 @@ class ApiService {
     while (true) {
       final response = await http.get(
         Uri.parse('$_baseUrl/users/$userId/history?offset=$offset&limit=$pageSize'),
-        headers: _headers,
-      );
+        headers: await _headers,
+      ).timeout(timeout);
       if (response.statusCode != 200) {
         throw Exception('Workout history fetch failed: ${response.statusCode}');
       }
@@ -153,8 +168,8 @@ class ApiService {
   Future<Map<String, dynamic>> getPrivacyConsent() async {
     final response = await http.get(
       Uri.parse('$_baseUrl/users/me/privacy-consent'),
-      headers: _headers,
-    );
+      headers: await _headers,
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       throw Exception('Privacy consent could not be loaded: ${response.statusCode}');
     }
@@ -167,12 +182,12 @@ class ApiService {
   }) async {
     final response = await http.put(
       Uri.parse('$_baseUrl/users/me/privacy-consent'),
-      headers: _headers,
+      headers: await _headers,
       body: json.encode({
         'policy_version': policyVersion,
         'health_data_processing': healthDataProcessing,
       }),
-    );
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       throw Exception('Privacy consent could not be saved: ${response.statusCode}');
     }
@@ -181,8 +196,8 @@ class ApiService {
   Future<Map<String, dynamic>> exportAccountData() async {
     final response = await http.get(
       Uri.parse('$_baseUrl/users/me/export'),
-      headers: _headers,
-    );
+      headers: await _headers,
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       throw Exception('Account export failed: ${response.statusCode}');
     }
@@ -192,8 +207,8 @@ class ApiService {
   Future<void> deleteAccount() async {
     final response = await http.delete(
       Uri.parse('$_baseUrl/users/me'),
-      headers: _headers,
-    );
+      headers: await _headers,
+    ).timeout(timeout);
     if (response.statusCode != 200) {
       final body = json.decode(response.body);
       final detail = body is Map ? body['detail'] : null;

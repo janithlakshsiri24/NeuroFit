@@ -24,8 +24,15 @@ async def save_profile(profile: UserProfileSync, user: dict = Depends(identity))
         raise HTTPException(403, 'This profile belongs to another account')
     if postgres.pool is None:
         raise HTTPException(status_code=503, detail="PostgreSQL is unavailable")
+    record = profile.model_dump()
+    # The verified token is authoritative for the address. Passkey sign-in can
+    # produce a token without an email claim, so the submitted value is kept
+    # only in that case.
+    verified_email = user.get("email")
+    if verified_email:
+        record["email"] = verified_email
     try:
-        return await postgres.save_profile(profile.model_dump())
+        return await postgres.save_profile(record)
     except Exception as error:
         raise HTTPException(status_code=500, detail="Profile could not be saved") from error
 
