@@ -1,4 +1,4 @@
-package com.example.neurofit_app
+package com.janithlakshsiri.neurofit
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine

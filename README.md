@@ -99,3 +99,45 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
 
 The Android Emulator connects to the local API automatically at `http://10.0.2.2:8000/api`.
+
+## Redesigned mobile UI
+
+The main app uses a persistent five-slot floating navigation bar:
+**Home · Workouts · + Vision Coach · Activity · Profile**. Home, Workouts,
+Activity and Profile are destinations; the center `+` opens Vision Coach as a
+full-screen camera flow. Non-camera screens use the light design system with a
+white canvas, dark surfaces and the single `#E8701A` accent. Vision Coach keeps
+its dedicated dark translucent HUD over camera footage.
+
+The Vision Coach registry covers **2,247 exercise entries** in three honest
+capability tiers: **AI Live Form**, **Rep & Tempo**, and **Guidance Mode**. Pose
+landmarks are provided on-device by the Google ML Kit pose detection plugin;
+form rules and rep/hold tracking are implemented in pure Dart. Guidance Mode
+does not claim camera-graded form.
+
+Latest local automated verification: **159 Flutter tests** and **80 backend
+unit tests** passed; Flutter analysis completed with 0 errors and warnings
+(79 info-level lints remain). These checks do not verify physical-device camera
+mirroring/rotation, real Health Connect permissions/data, or provider login.
+Those checks are deferred to on-device QA.
+
+## Android release packaging
+
+The Android package ID is `com.janithlakshsiri.neurofit`. Register this exact
+package as an Android app in Firebase project `neurofit-b526e`, then download
+its Android `google-services.json` and replace
+`neurofit_app/android/app/google-services.json`. The currently checked-in file
+is registered for the previous package `com.example.neurofit_app`; the Google
+Services Gradle plugin will reject it for the new package, and Firebase sign-in
+will not work until the new configuration is installed. Update the Meta/Facebook
+Android platform package and signing-key hashes to match as well.
+
+Release signing uses the local, git-ignored files
+`neurofit_app/android/app/neurofit-release.jks` and
+`neurofit_app/android/key.properties`. Keep secure backups of both the keystore
+and its credentials. Never commit either file. After Firebase configuration is
+updated, build ABI-specific release APKs from `neurofit_app/` with:
+
+```powershell
+flutter build apk --release --split-per-abi
+```

@@ -48,6 +48,42 @@
           ]
         }
       }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:796393301925:android:ff4ef54462c9bb1205ea4c",
+        "android_client_info": {
+          "package_name": "com.janithlakshsiri.neurofit"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "796393301925-6d7ckdqgim0vu5luv4rvplrgeh7l5nvd.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDhA5UhpTAM3zpICl8cPcg_uUV2iqVwwfk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "796393301925-6d7ckdqgim0vu5luv4rvplrgeh7l5nvd.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "796393301925-1bs076unc0s2m4ltco4h3sjkd7a5h8t6.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.neurofitApp"
+              }
+            }
+          ]
+        }
+      }
     }
   ],
   "configuration_version": "1"

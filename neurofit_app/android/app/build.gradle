@@ -5,17 +5,24 @@ plugins {
     id "com.google.gms.google-services"
 }
 
-// Supply release credentials through the build environment, never source control.
+// Keep local signing credentials in the git-ignored android/key.properties,
+// or provide them through the build environment in CI.
+def localSigningProperties = new Properties()
+def localSigningPropertiesFile = rootProject.file("key.properties")
+if (localSigningPropertiesFile.exists()) {
+    localSigningPropertiesFile.withInputStream { localSigningProperties.load(it) }
+}
+
 def releaseSigning = [
-    storePath: System.getenv('NEUROFIT_KEYSTORE_PATH'),
-    storePassword: System.getenv('NEUROFIT_KEYSTORE_PASSWORD'),
-    keyAlias: System.getenv('NEUROFIT_KEY_ALIAS'),
-    keyPassword: System.getenv('NEUROFIT_KEY_PASSWORD'),
+    storePath: System.getenv('NEUROFIT_KEYSTORE_PATH') ?: localSigningProperties.getProperty('storeFile'),
+    storePassword: System.getenv('NEUROFIT_KEYSTORE_PASSWORD') ?: localSigningProperties.getProperty('storePassword'),
+    keyAlias: System.getenv('NEUROFIT_KEY_ALIAS') ?: localSigningProperties.getProperty('keyAlias'),
+    keyPassword: System.getenv('NEUROFIT_KEY_PASSWORD') ?: localSigningProperties.getProperty('keyPassword'),
 ]
 def hasReleaseSigning = releaseSigning.values().every { it != null && !it.isEmpty() }
 
 android {
-    namespace = "com.example.neurofit_app"
+    namespace = "com.janithlakshsiri.neurofit"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = "28.2.13676358"
 
@@ -30,8 +37,7 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.neurofit_app"
+        applicationId = "com.janithlakshsiri.neurofit"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdkVersion = 26

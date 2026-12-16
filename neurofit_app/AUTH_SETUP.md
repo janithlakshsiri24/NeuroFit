@@ -8,7 +8,26 @@ Failed provider logins never create demo accounts. Offline demo is local-only an
 
 ## Required console settings
 
-Existing Firebase project: neurofit-b526e; Android package: com.example.neurofit_app.
+Existing Firebase project: neurofit-b526e; Android package: `com.janithlakshsiri.neurofit`.
+
+After the Android package ID change, add a new Android app with this exact
+package name in Firebase Console → Project settings → Your apps. Download the
+new app's `google-services.json` and replace
+`android/app/google-services.json`. The current repository file is still tied to
+`com.example.neurofit_app`; the Google Services Gradle plugin will fail to
+generate resources for the new package until the matching Firebase app config
+is installed. Re-add the release signing SHA-1 and SHA-256 fingerprints in
+Firebase after the release keystore is available, then download the config
+again if Firebase requests it.
+The generated local release certificate fingerprints are:
+
+- SHA-1: `F6:FB:F3:C6:1F:AF:C7:87:AC:7A:2F:3C:82:D9:A8:C2:DA:41:DF:FC`
+- SHA-256: `F3:AF:05:F2:96:1E:D3:22:F8:77:16:68:75:B2:F5:04:BB:24:22:91:66:9E:44:75:59:E0:C1:A8:12:99:52:4C`
+
+Add both fingerprints to the newly registered Android app in Firebase before
+testing Google sign-in from a release-signed build. Keep the keystore private;
+these fingerprints identify its public certificate and are not the keystore
+password.
 
 In Firebase Console → Authentication → Sign-in method, enable Email/Password and Google. Register the Android signing SHA-1 and SHA-256 fingerprints in Project settings, then download an updated google-services.json if Firebase changes the OAuth configuration. Apple requires its developer team/service/key setup in Firebase; Facebook requires its developer App ID and secret and Firebase's OAuth redirect URI. These are external account settings; source changes alone cannot enable providers.
 
