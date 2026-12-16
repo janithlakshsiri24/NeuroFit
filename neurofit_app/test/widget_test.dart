@@ -1,27 +1,27 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:provider/provider.dart';
-import 'package:neurofit_app/app.dart';
-import 'package:neurofit_app/providers/auth_provider.dart';
-import 'package:neurofit_app/providers/health_provider.dart';
-import 'package:neurofit_app/providers/workout_provider.dart';
-import 'package:neurofit_app/providers/vision_coach_provider.dart';
-import 'package:neurofit_app/providers/habit_provider.dart';
+import 'package:neurofit_app/screens/onboarding/onboarding_screen.dart';
+import 'package:neurofit_app/theme/neurofit_theme.dart';
 
 void main() {
-  testWidgets('NeuroFit app renders home screen', (WidgetTester tester) async {
-    await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider(create: (_) => AuthProvider()),
-          ChangeNotifierProvider(create: (_) => HealthProvider()),
-          ChangeNotifierProvider(create: (_) => WorkoutProvider()),
-          ChangeNotifierProvider(create: (_) => VisionCoachProvider()),
-          ChangeNotifierProvider(create: (_) => HabitProvider()),
-        ],
-        child: const NeuroFitApp(),
-      ),
-    );
-
-    expect(find.text('NeuroFit'), findsNothing);
+  testWidgets('onboarding shows optional consent and wellness notice before completion',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      theme: NeuroFitDesignTheme.dark,
+      home: const OnboardingScreen(),
+    ));
+    for (var step = 0; step < 6; step++) {
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('not medical advice'), findsOneWidget);
+    expect(find.text('Use Health Connect data for readiness'), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isFalse);
   });
 }

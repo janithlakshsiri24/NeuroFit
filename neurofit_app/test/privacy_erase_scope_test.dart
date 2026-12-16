@@ -15,6 +15,16 @@ class _Sessions extends WorkoutSessionStore {
 }
 
 void main() {
+  test('offline health consent is account scoped', () async {
+    SharedPreferences.setMockInitialValues({});
+    final privacy = PrivacyService();
+    await privacy.saveHealthConsent('offline_demo_alice', true);
+    expect(await privacy.localHealthConsent('offline_demo_alice'), isTrue);
+    expect(await privacy.localHealthConsent('offline_demo_bob'), isFalse);
+    await privacy.saveHealthConsent('offline_demo_alice', false);
+    expect(await privacy.localHealthConsent('offline_demo_alice'), isFalse);
+  });
+
   test('local erase leaves another account and shared preferences intact',
       () async {
     SharedPreferences.setMockInitialValues({

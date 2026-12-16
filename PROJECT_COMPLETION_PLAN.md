@@ -378,8 +378,20 @@ OK
 | 2 One training history | VERIFIED |
 | 3 Proposal conformance (safety rule, categories, signals) | VERIFIED |
 | 4 API, integration and infrastructure | VERIFIED |
-| 4 Frontend features and workflow bugs | NOT STARTED |
-| 5 Auth, privacy and compliance | NOT STARTED |
-| 6 Continuous integration | NOT STARTED |
-| 7 Cleanup and documentation | NOT STARTED |
-| 8 Testing, regression and final report | NOT STARTED |
+| 5 Frontend features and workflow bugs | IMPLEMENTED LOCALLY in `ff0a1e6`; device flows unverified |
+| 6 Auth, privacy and compliance | IMPLEMENTED LOCALLY in `ff0a1e6`; live provider flows unverified |
+| 7 Continuous integration | WORKFLOW COMMITTED LOCALLY; push rejected because the GitHub credential lacks workflow permission |
+| 8 Cleanup and documentation | IMPLEMENTED LOCALLY in `ff0a1e6`; unused media archived outside the repository |
+| 9 Testing and regression | IN PROGRESS; import, reminder, API and onboarding coverage added locally after `ff0a1e6` |
+| 10 Real-device and release validation | IN PROGRESS; emulator available, release ID/signing and external provider setup pending |
+
+The local post-phase-8 baseline was 106 passing Flutter tests, 76 passing backend tests, valid Compose configuration and zero Flutter analyzer errors or warnings (74 info lints). Those counts precede the new Phase 9 tests. The GitHub workflow has not run remotely. An earlier weighted completion estimate of 67% is a judgment about core scope and evidence, not a measured percentage.
+
+### Phase 9–10 follow-up (local verification)
+
+- Replaced the no-op widget test with an onboarding assertion for the wellness notice and optional consent. Added focused tests for offline auth identity, account-scoped offline consent, CSV/Apple XML import, reminder IDs, API readiness requests/errors and the unsupported-platform Health Connect fallback. These tests verify local logic; they do not exercise live Firebase or Health Connect.
+- An Android debug APK built with JDK 21, installed over the existing emulator app without clearing data, and launched successfully. The emulator showed the Today readiness fallback because Health Connect was unavailable. Camera permission was granted and camera frames appeared in Android logs, but the emulator is not a labelled human-movement source, so pose accuracy and latency remain unverified.
+- The first coach screen capture showed the floating navigation covering the form-check action. `VisionCoachHud` now accepts shell bottom padding to keep that action above the navigation. A rebuilt APK was installed and the emulator capture confirms the action is visible above the navigation; it remains disabled while the camera is preparing or no body is detected.
+- After these local changes, `flutter test` passes all 114 tests and `flutter analyze --no-fatal-infos` reports zero errors and zero warnings (74 info lints).
+- The Android application ID and Firebase registration both remain `com.example.neurofit_app`; release still uses debug signing. Do not change the package ID without registering the replacement in Firebase and updating `google-services.json`. A release signing key and the external provider credentials are not available in this repository.
+- GitHub CI remains blocked by the Git credential's missing workflow scope. The owner will update access later; no remote CI run can be claimed yet.

@@ -30,7 +30,9 @@ class _NeuroFitShellState extends State<NeuroFitShell> {
   Widget build(BuildContext context) {
     final screens = [
       ReadinessHubScreen(onStartWorkout: () => _select(2)),
-      _visited.contains(1) ? const VisionCoachHud() : const SizedBox.shrink(),
+      _visited.contains(1)
+          ? const VisionCoachHud(bottomOverlayPadding: 100)
+          : const SizedBox.shrink(),
       _visited.contains(2)
           ? const WorkoutLoggerScreen()
           : const SizedBox.shrink(),

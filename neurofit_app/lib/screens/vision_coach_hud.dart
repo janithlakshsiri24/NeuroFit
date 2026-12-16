@@ -17,10 +17,12 @@ class VisionCoachHud extends StatefulWidget {
       {super.key,
       this.exerciseName = 'Bodyweight Squats',
       this.targetReps = 12,
-      this.sessionId});
+      this.sessionId,
+      this.bottomOverlayPadding = 0});
   final String exerciseName;
   final int targetReps;
   final String? sessionId;
+  final double bottomOverlayPadding;
   @override
   State<VisionCoachHud> createState() => _VisionCoachHudState();
 }
@@ -89,7 +91,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                       mirror: coach.mirrorPreview))),
         SafeArea(
             child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(16, 16, 16, 16 + widget.bottomOverlayPadding),
           child: Column(children: [
             _HudPill(
                 child: Row(children: [
