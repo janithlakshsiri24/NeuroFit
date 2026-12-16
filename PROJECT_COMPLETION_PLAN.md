@@ -162,7 +162,7 @@ Phases run in dependency order. Each is implemented, tested, self-reviewed, fixe
 
 **Deferred, with reasons.** These are recorded as out of scope for this effort by decision, not forgotten. The machine-learning personalization engine and overtraining classifier are deferred because they require longitudinal outcome data and a labelled dataset that does not exist. The WebSocket pose-feedback gateway is deferred because pose analysis runs on the device by design and a server round-trip would make latency worse, not better. iOS HealthKit, Podfile and entitlements are deferred because the product targets Android and no iOS build or signing identity is available. Nutrition, social features and Firebase Cloud Messaging are described as future enhancements in the proposal itself.
 
-**Blocked on the user.** BLOCKED-1: the Android application ID is still `com.example.neurofit_app` and release builds are signed with the debug key (`android/app/build.gradle:22-36`). Changing the ID requires registering the new package in the Firebase console and replacing `google-services.json`, and release signing requires a keystore that must not be committed. Other external blockers: a Firebase service-account credential for Admin operations, a YouTube Data API key, a coach provider key, a physical device for Facebook and Apple sign-in and camera validation, and a labelled pose dataset for accuracy claims.
+**Blocked on the user.** BLOCKED-1: the Android application ID is still `com.example.neurofit_app`. Changing the ID requires registering the new package in the Firebase console and replacing `google-services.json`. Release signing now requires an external keystore and four environment variables; the build fails closed when they are absent. Other external blockers: a Firebase service-account credential for Admin operations, a YouTube Data API key, a coach provider key, a physical device for Facebook and Apple sign-in and camera validation, and a labelled pose dataset for accuracy claims.
 
 ---
 
@@ -393,10 +393,16 @@ The local post-phase-8 baseline was 106 passing Flutter tests, 76 passing backen
 - An Android debug APK built with JDK 21, installed over the existing emulator app without clearing data, and launched successfully. The emulator showed the Today readiness fallback because Health Connect was unavailable. Camera permission was granted and camera frames appeared in Android logs, but the emulator is not a labelled human-movement source, so pose accuracy and latency remain unverified.
 - The first coach screen capture showed the floating navigation covering the form-check action. `VisionCoachHud` now accepts shell bottom padding to keep that action above the navigation. A rebuilt APK was installed and the emulator capture confirms the action is visible above the navigation; it remains disabled while the camera is preparing or no body is detected.
 - After these local changes, `flutter test` passes all 114 tests and `flutter analyze --no-fatal-infos` reports zero errors and zero warnings (74 info lints).
-- The Android application ID and Firebase registration both remain `com.example.neurofit_app`; release still uses debug signing. Do not change the package ID without registering the replacement in Firebase and updating `google-services.json`. A release signing key and the external provider credentials are not available in this repository.
+- The Android application ID and Firebase registration both remain `com.example.neurofit_app`. Do not change the package ID without registering the replacement in Firebase and updating `google-services.json`. Release signing now uses a dedicated configuration that requires an external keystore; no release signing key or external provider credentials are available in this repository.
 - GitHub CI remains blocked by the Git credential's missing workflow scope. The owner will update access later; no remote CI run can be claimed yet.
 
 ### Further Phase 9–10 checks
 
 - Focused auth, privacy and reminder tests now also check that offline mode refuses cloud sign-in, refuses consent for an unauthenticated cloud account, and leaves new routine reminders off by default. All seven tests in those three files pass.
 - The Android emulator was no longer connected during this follow-up, so the earlier emulator capture is the last device evidence. Live Firebase sign-in, Health Connect reads, movement accuracy, video playback and release signing are still unverified.
+
+### Additional verification in this pass
+
+- Four new backend route tests cover anonymous privacy requests, current-policy consent updates, account-scoped export queries and account-scoped deletion. The complete backend suite passes all 80 tests.
+- Android debug APK builds with the new signing setup. An attempted release build fails at `preReleaseBuild` with an explicit missing-keystore message, instead of signing with the debug key. A signed release remains blocked until a keystore and final application ID/Firebase registration are supplied.
+- The owner has an Android phone and was given USB-debugging connection steps. No phone appeared in `adb devices` during this pass, so Health Connect, camera movement, video and provider checks remain open.

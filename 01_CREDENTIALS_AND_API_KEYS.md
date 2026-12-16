@@ -22,7 +22,7 @@
 | Passkey relying-party settings | WebAuthn | `PASSKEY_RP_ID`, `PASSKEY_ORIGINS` | `backend/fastapi/training.env.example`; backend runtime | FastAPI passkey registration/login | Optional; blank examples; domain/origin setup not verified |
 | Admin UID allowlist | Firebase user identifiers | `ADMIN_UIDS` | `backend/fastapi/training.env.example`; backend runtime | `GET /api/training/admin` | Optional; blank example; no secret value, but access-control configuration |
 | Flutter API host | NeuroFit API | `NEUROFIT_API_BASE_URL` | Dart define; default in `neurofit_app/lib/config/constants.dart` | Flutter HTTP clients | Local emulator default; production HTTPS host not configured here |
-| Android release signing key | Android signing | No configured release variable | `neurofit_app/android/app/build.gradle` | Release APK signing | Not configured; release build currently uses debug signing and is not suitable for store release |
+| Android release signing key | Android signing | `NEUROFIT_KEYSTORE_PATH`, `NEUROFIT_KEYSTORE_PASSWORD`, `NEUROFIT_KEY_ALIAS`, `NEUROFIT_KEY_PASSWORD` | `neurofit_app/android/app/build.gradle`; keystore outside Git | Release APK signing | Configuration slot added; no keystore available or verified; release build now refuses missing credentials |
 | TLS certificate/private key | Hosting provider / reverse proxy | Deployment-specific | Not in repository; configure at HTTPS ingress/hosting | Public API transport | Not present in app repository; production TLS deployment unverified |
 
 ## 2. API keys and third-party integrations
@@ -101,7 +101,7 @@ OAuth client IDs and public app identifiers can appear in platform client config
 - **Payments:** no payment provider, public payment key, private payment key or webhook secret found in the active project.
 - **Cloud services:** Firebase Auth is integrated. PostgreSQL/MongoDB are configured as local services/connection URIs; no AWS/Azure/GCP infrastructure credential or cloud-storage integration was found. The YouTube key is a Google Cloud API credential.
 - **Private certificates:** no Firebase service-account JSON, private key, Android keystore or production certificate was found in the active source inventory.
-- **Android signing:** `release` currently uses the debug signing config in `neurofit_app/android/app/build.gradle`; configure a dedicated release keystore outside Git before distribution.
+- **Android signing:** `release` requires an external keystore path, store password, key alias and key password through the four `NEUROFIT_` environment variables above. Debug builds still use Android's debug key. Keep the keystore outside Git and back it up securely; a production release cannot be built here until the owner supplies it.
 - **iOS signing:** Xcode project scaffolding exists, but signing team/provisioning is a local Xcode/developer-account responsibility and was not verified.
 - **TLS:** no server certificate/private key is bundled. Terminate HTTPS at a trusted reverse proxy or managed host. Configure the production Flutter API base URL with HTTPS.
 - **Firebase Admin:** ID-token verification uses Firebase Admin. Passkey login custom-token issuance requires a trusted signing identity (ADC/service-account credentials); mount or supply it only to the backend runtime.
@@ -122,6 +122,7 @@ OAuth client IDs and public app identifiers can appear in platform client config
 | `GOOGLE_APPLICATION_CREDENTIALS` | Conditional for Admin custom-token signing | Firebase Admin SDK | Backend-visible credential file path; no service file is included |
 | `ADMIN_UIDS` | Optional | Training admin route | Comma-separated Firebase UID allowlist |
 | `NEUROFIT_API_BASE_URL` | Optional build define | `neurofit_app/lib/config/constants.dart` | Flutter API base URL |
+| `NEUROFIT_KEYSTORE_PATH`, `NEUROFIT_KEYSTORE_PASSWORD`, `NEUROFIT_KEY_ALIAS`, `NEUROFIT_KEY_PASSWORD` | Required for Android release builds | `neurofit_app/android/app/build.gradle` | External Android signing identity; values are not stored in source |
 | `YOUTUBE_API_KEY` Dart define | Optional and generally avoid for privileged key | Flutter compile-time constant | Client playback configuration; extractable from app package |
 
 Python code reads environment variables with `os.getenv`; the FastAPI requirements do not include a `.env` loader. For native development, set variables in the process environment. Docker Compose reads `backend/.env` when invoked from `backend/` and forwards configured values to FastAPI. Flutter build values are passed with `--dart-define`. Do not store production `.env` files in Git.

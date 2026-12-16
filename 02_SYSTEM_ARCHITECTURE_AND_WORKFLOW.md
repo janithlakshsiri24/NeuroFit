@@ -300,7 +300,7 @@ Production deployment needs HTTPS termination, strict CORS, private database net
 5. GET readiness compatibility route sends measurements in query strings; prefer POST and deprecate GET after consumer review.
 6. Legacy and operation-based workout/readiness storage coexist; finish canonical history migration before retiring legacy paths.
 7. App identifiers remain `com.example...`; provider/signing alignment is required before release.
-8. Release Gradle config currently signs with debug key; production signing is not configured.
+8. Release Gradle config requires an external keystore and four `NEUROFIT_` signing environment variables; production signing credentials are not available here.
 9. Readiness, camera cues and cross-device/platform behavior lack labelled/device validation.
 10. Production TLS, deployment secrets, backups, distributed quotas, monitoring and dependency vulnerability status remain unverified.
 
