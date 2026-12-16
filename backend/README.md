@@ -24,15 +24,12 @@ The Android emulator reaches the host at `http://10.0.2.2:8000/api`. Check `http
 
 `POSTGRES_DSN` and `MONGODB_URI` can be changed for cloud or remote development databases. Keep credentials out of source control and restrict any remote database to trusted clients.
 
-## Optional Docker Compose
+## Docker Compose
 
-`docker-compose.yml` remains as an optional local stack with PostgreSQL, MongoDB, FastAPI, and the Node service. It is not required to run the Flutter app's Offline Demo. Use the native services above while Docker Desktop is unavailable.
+The Compose stack starts PostgreSQL, MongoDB, and FastAPI. The Node package is retired and is not part of the active stack. Copy `backend/.env.example` to `backend/.env`, replace the local database password, set `POSTGRES_DSN` to use the Compose hostname `postgres`, and set `MONGODB_URI` to use `mongodb://mongodb:27017/neurofit`. Keep `backend/.env` out of version control. Then run `docker compose up --build` from `backend/`.
 
-## Data routes
+## API and identity
 
-- `PUT /api/users/profile` and `GET /api/users/{uid}/profile` store structured profiles in PostgreSQL.
-- `POST /api/workout/session`, `PUT /api/workout/session/{id}`, and `GET /api/users/{uid}/history` store/query workout records in MongoDB.
-- `POST /api/readiness/score?user_id={uid}` stores a readiness result in MongoDB.
-- `/health` reports API/database connection status.
+FastAPI mounts `/api/users`, `/api/workout`, `/api/readiness`, `/api/training`, `/api/form`, `/api/passkeys`, and `/api/guidance`. User profiles are stored in PostgreSQL. Workout sessions, readiness history, training operations, consent, and audit records use MongoDB. Profile, workout-write, readiness, training-sync, and user-scoped data routes verify Firebase ID tokens and enforce the authenticated UID as the owner. The form-analysis endpoint uses a separate internal service token and is not called by the Flutter app. `/health` reports database connection status; it does not replace authenticated health checks.
 
-These routes are for the local undergraduate prototype. They do not yet validate Firebase ID tokens server-side; keep the API bound to a trusted development network until token verification is added.
+See [ENV_SETUP.md](../ENV_SETUP.md) and [`fastapi/training.env.example`](fastapi/training.env.example) for configuration names. Configure TLS at the trusted reverse proxy or hosting platform before exposing the API publicly.
