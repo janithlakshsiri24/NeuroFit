@@ -29,8 +29,13 @@ Future<void> main() async {
         ChangeNotifierProvider(
           create: (_) => AuthProvider(firebaseAvailable: firebaseInitialized),
         ),
-        ChangeNotifierProvider(create: (_) => HealthProvider()),
+        // TrainingStore is registered before its dependants: it is the
+        // canonical store for sessions and readiness alike.
         ChangeNotifierProvider(create: (_) => TrainingStore()),
+        ChangeNotifierProvider(
+          create: (context) =>
+              HealthProvider(trainingStore: context.read<TrainingStore>()),
+        ),
         ChangeNotifierProvider(
           create: (context) =>
               WorkoutProvider(trainingStore: context.read<TrainingStore>()),

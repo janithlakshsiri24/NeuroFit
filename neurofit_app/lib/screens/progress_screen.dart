@@ -28,19 +28,22 @@ class _ProgressScreenState extends State<ProgressScreen> {
 
   Future<void> _load() async {
     if (!mounted) return;
-    final userId = context.read<AuthProvider>().user?.id ?? 'local-user';
+    final userId = TrainingStore.accountIdFor(
+        context.read<AuthProvider>().user?.id);
     final training = context.read<TrainingStore>();
     if (!training.ready || training.uid != userId) {
       await training.initialize(userId);
     }
     if (!mounted) return;
-    final legacyHistory = await WorkoutSessionStore().historyFor(userId);
-    for (final session in legacyHistory) {
-      await training.importLegacyWorkout(session);
-    }
+    // Runs once per account. It used to re-page the entire remote history and
+    // rewrite the legacy rows on every visit to this screen.
+    final legacy = WorkoutSessionStore();
+    await training.migrateLegacyHistory(
+      workouts: () => legacy.historyFor(userId),
+      readiness: () => legacy.readinessHistoryFor(userId),
+    );
     training.autoSync();
-    final scores = await WorkoutSessionStore().readinessHistoryFor(userId);
-    if (mounted) setState(() => _scores = scores);
+    if (mounted) setState(() => _scores = training.readinessHistory());
   }
 
   @override

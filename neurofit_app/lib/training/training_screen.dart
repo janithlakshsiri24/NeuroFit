@@ -32,7 +32,7 @@ class _TrainingScreenState extends State<TrainingScreen> {
       final auth = context.read<AuthProvider>();
       try {
         final store = context.read<TrainingStore>();
-        await store.initialize(auth.user?.id ?? 'offline-local');
+        await store.initialize(TrainingStore.accountIdFor(auth.user?.id));
         store.autoSync();
       } catch (e) {
         if (mounted) setState(() => error = '$e');

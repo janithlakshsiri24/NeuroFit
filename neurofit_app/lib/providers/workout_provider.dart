@@ -4,9 +4,7 @@ import '../models/workout_plan.dart';
 import '../models/workout_session.dart';
 import '../models/readiness_score.dart';
 import '../services/api_service.dart';
-import '../services/workout_session_store.dart';
 import '../training/training_store.dart';
-import '../training/workout_session_adapter.dart';
 
 class WorkoutProvider extends ChangeNotifier {
   WorkoutProvider({TrainingStore? trainingStore})
@@ -14,8 +12,6 @@ class WorkoutProvider extends ChangeNotifier {
         _ownsTrainingStore = trainingStore == null;
 
   final ApiService _apiService = ApiService();
-  // Retained only as the source for one-way import of pre-TrainingStore logs.
-  final WorkoutSessionStore _legacySessionStore = WorkoutSessionStore();
   final TrainingStore _trainingStore;
   final bool _ownsTrainingStore;
   WorkoutPlan? _todaysWorkout;
@@ -23,7 +19,6 @@ class WorkoutProvider extends ChangeNotifier {
   List<WorkoutSession> _history = [];
   bool _isLoading = false;
   bool _isWorkoutActive = false;
-  String? _accountId;
   String? _trainingSessionId;
 
   WorkoutPlan? get todaysWorkout => _todaysWorkout;
@@ -241,7 +236,8 @@ class WorkoutProvider extends ChangeNotifier {
   }
 
   Future<void> startWorkout(
-      {String userId = 'local-user', WorkoutPlan? plan}) async {
+      {String userId = TrainingStore.offlineAccountId,
+      WorkoutPlan? plan}) async {
     if (plan != null && !_isWorkoutActive) _todaysWorkout = plan;
     if (_isWorkoutActive || _todaysWorkout == null) return;
     final startedAt = DateTime.now();
@@ -384,49 +380,4 @@ class WorkoutProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> fetchWorkoutHistory({String userId = 'local-user'}) async {
-    if (_accountId != userId) {
-      _history = [];
-      _todaysWorkout = null;
-      _currentSession = null;
-      _isWorkoutActive = false;
-      _accountId = userId;
-    }
-    _isLoading = true;
-    notifyListeners();
-
-    try {
-      if (!_trainingStore.ready || _trainingStore.uid != userId) {
-        await _trainingStore.initialize(userId);
-      }
-      final legacy = await _legacySessionStore.historyFor(userId);
-      for (final session in legacy) {
-        await _trainingStore.importLegacyWorkout(session);
-      }
-      if (_trainingStore.ready && _trainingStore.uid == userId) {
-        final history = _trainingStore
-            .rows('session')
-            .map((record) => workoutSessionFromTrainingRecord(record, userId))
-            .whereType<WorkoutSession>()
-            .toList()
-          ..sort((a, b) => b.startTime.compareTo(a.startTime));
-        if (_accountId == userId) _history = history;
-        _trainingStore.autoSync();
-      } else {
-        if (_accountId == userId) _history = legacy;
-      }
-    } catch (error) {
-      debugPrint('Workout history could not be loaded: $error');
-      if (_accountId == userId) {
-        try {
-          _history = await _legacySessionStore.historyFor(userId);
-        } catch (_) {
-          _history = [];
-        }
-      }
-    }
-
-    _isLoading = false;
-    notifyListeners();
-  }
 }

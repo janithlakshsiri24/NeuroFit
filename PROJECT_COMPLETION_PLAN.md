@@ -262,12 +262,42 @@ $ flutter build apk --debug            # baseline, JAVA_HOME=JDK 21
 √ Built build\app\outputs\flutter-apk\app-debug.apk   (448.9s)
 ```
 
+### Phase 2 — One training history — VERIFIED
+
+| ID | Change | Status |
+|---|---|---|
+| FE-2 | `TrainingStore` is now the only training history. One account identifier (`accountIdFor`, `offlineAccountId`) replaces the several spellings the app used, and rows written under the old `local-user` identifier are adopted once, so an offline user does not lose history. A signed-in account is never handed those rows. | VERIFIED |
+| FE-3 | Readiness is canonical in the same store: `readinessEntityId` keys one entity per UTC day, so a later score for a day replaces the earlier one instead of accumulating duplicates. `readinessHistory` returns newest first, skips a malformed record rather than failing the whole history, and keeps its signals across a restart. | VERIFIED |
+| FE-4 | `migrateLegacyHistory` imports the old workout and readiness stores exactly once per account, guarded by the SharedPreferences key `trainingMigrated:$account`. A failure leaves the marker unset so the import is retried, and a partial import is not duplicated on that retry. Each account migrates separately, and the marker survives a restart. | VERIFIED |
+| FE-5 | Imported sessions are usable history rather than fragments: `legacyWorkoutName()` gives a readable name (including when the plan id is empty), the dangling `routineId` is dropped, and a session left active is imported as finished history with a `finishedAt` that falls back to `startTime`. | VERIFIED |
+| FE-6 | The duplicate migration path was removed, so there is one import route, not two that could race. | VERIFIED |
+
+A performance defect in this phase's own work was found by its tests and fixed rather than accommodated: every `TrainingStore` instance re-read and re-parsed the 16 MB `assets/data/exercises.json`, which hung the suite. The catalog is now loaded once per process behind `_catalogCache`, guarded so that a missing catalog cannot block training storage, with a `catalogForTesting` seam.
+
+**Toolchain blocker resolved, and worth recording.** The tests exercise real SQLite through `sqflite_common_ffi` rather than a hand-written fake. `sqlite3` 3.x builds SQLite through Flutter's native-assets hook, which needs a C toolchain; this machine has Visual Studio 2022 **without** the C++ workload, so the hook hung with no output and left a lock behind. Disabling native assets is not an escape — `sqlite3` 3.x refuses to load without them. `sqlite3` is therefore pinned to `^2.4.0` (resolving 2.9.4), which loads the system SQLite at runtime, and `sqflite_common_ffi` to `2.3.3`, whose constraint (`>=2.3.0 <4.0.0`) permits it. The test run needs a `sqlite3.dll` on `PATH`; this machine's CPython supplies one. Linux CI runners have SQLite present, so this constrains local Windows runs only.
+
+```
+$ flutter test test/training_store_migration_test.dart
+00:00 +19: All tests passed!          # real SQLite, not a fake
+
+$ flutter test
+00:18 +74: All tests passed!          # 55 baseline + 19 added by this phase
+
+$ flutter analyze
+74 issues found.                      # 0 errors, 0 warnings; +1 info vs phase 1
+
+$ python -m unittest discover -s tests
+Ran 67 tests in 0.706s                # unchanged by this phase
+OK
+```
+
 | Phase | Status |
 |---|---|
 | 0 Baseline | VERIFIED |
 | 1 Critical stability and security | VERIFIED |
-| 2 One training history | NOT STARTED |
-| 3 API, integration and infrastructure | NOT STARTED |
+| 2 One training history | VERIFIED |
+| 3 Proposal conformance (safety rule, categories, signals) | NOT STARTED |
+| 4 API, integration and infrastructure | NOT STARTED |
 | 4 Frontend features and workflow bugs | NOT STARTED |
 | 5 Auth, privacy and compliance | NOT STARTED |
 | 6 Continuous integration | NOT STARTED |

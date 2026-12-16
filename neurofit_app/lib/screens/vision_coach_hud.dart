@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/vision_coach_provider.dart';
 import '../services/mediapipe_service.dart';
+import '../training/training_store.dart';
 import '../theme/neurofit_theme.dart';
 
 class VisionCoachHud extends StatefulWidget {
@@ -54,7 +55,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
     final auth = context.watch<AuthProvider>();
     final coach = context.watch<VisionCoachProvider>();
     coach.setHistoryContext(
-      userId: auth.user?.id ?? 'local-user',
+      userId: TrainingStore.accountIdFor(auth.user?.id),
       sessionId: widget.sessionId,
     );
     final correction = coach.lastCorrection;

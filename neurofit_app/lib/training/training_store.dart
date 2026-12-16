@@ -18,6 +18,25 @@ typedef Record = Map<String, dynamic>;
 /// Edits are immutable events. Entity fields merge independently; same-field
 /// conflicts keep both alternatives until the user chooses a new value.
 class TrainingStore extends ChangeNotifier {
+  /// Identifier used when nobody is signed in.
+  ///
+  /// Three spellings used to be in circulation — `local-user`, `offline-local`
+  /// and `offline_demo_<id>` — and only one of them was recognised by the sync
+  /// skip-list, so demo users ran seven failing sync attempts. Rows written
+  /// under the older spellings are adopted in [initialize].
+  static const String offlineAccountId = 'offline-local';
+  static const List<String> _legacyOfflineIds = ['local-user'];
+
+  /// The account whose data to read and write, given a signed-in user id.
+  static String accountIdFor(String? signedInId) =>
+      (signedInId == null || signedInId.isEmpty) ? offlineAccountId : signedInId;
+
+  /// True when this account exists only on the device and cannot sync.
+  static bool isOfflineAccountId(String id) =>
+      id.isEmpty || id == offlineAccountId || id.startsWith('offline_demo_');
+
+  bool get isOfflineAccount => isOfflineAccountId(uid);
+
   Database? _db;
   String uid = '';
   String device = '';
@@ -72,10 +91,88 @@ class TrainingStore extends ChangeNotifier {
     if (!ready) throw StateError('Training storage is not ready');
     final id = legacyWorkoutEntityId(session);
     if (_entities.containsKey(id)) return;
-    final fields = legacyWorkoutFields(session)
-      ..['routineId'] = 'legacy-plan:${session.workoutPlanId}';
-    await edit('session', id, fields);
+    await edit('session', id, legacyWorkoutFields(session));
   }
+
+  /// Canonical readiness entity id: one per UTC calendar day, matching the
+  /// key the backend stores so the two cannot drift apart.
+  static String readinessEntityId(DateTime date) =>
+      'readiness:${date.toUtc().toIso8601String().substring(0, 10)}';
+
+  /// Records a readiness score in the canonical store.
+  ///
+  /// Readiness used to live only in the legacy store, which is why Progress,
+  /// the weekly recalibration and the health provider each read it from a
+  /// different place.
+  Future<void> recordReadiness(ReadinessScore score,
+      {String source = 'health_connect'}) async {
+    if (!ready) throw StateError('Training storage is not ready');
+    await edit('readiness', readinessEntityId(score.date), {
+      'date': score.date.toIso8601String(),
+      'score': score.score,
+      // `category` is derived from the score, so it is not stored: a copy
+      // could only ever disagree with it.
+      'recommendation': score.recommendation,
+      'hrv': score.hrv,
+      'restingHr': score.restingHr,
+      'sleepHours': score.sleepHours,
+      'stressLevel': score.stressLevel,
+      'recoveryQuality': score.recoveryQuality,
+      'signalsUsed': score.signalsUsed,
+      'signalsMissing': score.signalsMissing,
+      'source': source,
+    });
+  }
+
+  /// Readiness history from the canonical store, newest first.
+  List<ReadinessScore> readinessHistory({int? limit}) {
+    final scores = rows('readiness')
+        .map(readinessScoreFromTrainingRecord)
+        .whereType<ReadinessScore>()
+        .toList()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    return limit == null ? scores : scores.take(limit).toList();
+  }
+
+  /// Imports the legacy stores once per account, then records that it is done.
+  ///
+  /// This used to run on every visit to the Progress screen, re-paging the
+  /// whole remote history and rewriting legacy rows each time. Returns true
+  /// when it performed the migration on this call.
+  Future<bool> migrateLegacyHistory({
+    required Future<List<WorkoutSession>> Function() workouts,
+    required Future<List<ReadinessScore>> Function() readiness,
+  }) async {
+    if (!ready || uid.isEmpty) return false;
+    final account = uid;
+    final prefs = await SharedPreferences.getInstance();
+    final marker = 'trainingMigrated:$account';
+    if (prefs.getBool(marker) == true) return false;
+    try {
+      for (final session in await workouts()) {
+        if (uid != account) return false;
+        await importLegacyWorkout(session);
+      }
+      for (final score in await readiness()) {
+        if (uid != account) return false;
+        final id = readinessEntityId(score.date);
+        if (_entities.containsKey(id)) continue;
+        await recordReadiness(score, source: 'legacy_archive');
+      }
+    } catch (error) {
+      // Leave the marker unset so the migration is retried; a partial import
+      // is harmless because every entity id is stable and deduplicated.
+      debugPrint('Legacy training history could not be migrated: $error');
+      return false;
+    }
+    await prefs.setBool(marker, true);
+    return true;
+  }
+
+  @visibleForTesting
+  Future<bool> hasMigrated(String account) async =>
+      (await SharedPreferences.getInstance()).getBool('trainingMigrated:$account') ==
+          true;
 
   Future<void> recordFormEvent({
     required String exerciseName,
@@ -138,13 +235,7 @@ class TrainingStore extends ChangeNotifier {
     device = prefs.getString('trainingDevice') ?? newId();
     await prefs.setString('trainingDevice', device);
     _cursor = prefs.getString('trainingCursor:$uid');
-    if (catalog.isEmpty) {
-      catalog =
-          (jsonDecode(await rootBundle.loadString('assets/data/exercises.json'))
-                  as List)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList();
-    }
+    if (catalog.isEmpty) catalog = await _loadCatalog();
     if (generation != _generation) return;
     _db ??= await openDatabase(
         '${await getDatabasesPath()}/neurofit_training.db',
@@ -152,6 +243,7 @@ class TrainingStore extends ChangeNotifier {
       await db.execute(
           'CREATE TABLE edits (uid TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, synced INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(uid,id))');
     });
+    await _adoptLegacyOfflineRows(userId);
     final saved =
         await _db!.query('edits', where: 'uid = ?', whereArgs: [userId]);
     if (generation != _generation) return;
@@ -164,6 +256,56 @@ class TrainingStore extends ChangeNotifier {
     _rebuild();
     ready = true;
     notifyListeners();
+  }
+
+  /// The exercise catalog is a 16 MB asset that never changes at runtime, so
+  /// it is read and decoded once per process and shared by every store
+  /// instance. Each instance used to re-read and re-parse the whole file.
+  static List<Record>? _catalogCache;
+  static Future<List<Record>>? _catalogLoad;
+
+  @visibleForTesting
+  static set catalogForTesting(List<Record> value) => _catalogCache = value;
+
+  static Future<List<Record>> _loadCatalog() async {
+    final cached = _catalogCache;
+    if (cached != null) return cached;
+    return _catalogLoad ??= () async {
+      try {
+        final raw = await rootBundle.loadString('assets/data/exercises.json');
+        final parsed = (jsonDecode(raw) as List)
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        _catalogCache = parsed;
+        return parsed;
+      } catch (error) {
+        // A missing or unreadable catalog must not stop training storage from
+        // opening: the user's own exercises and history do not depend on it.
+        debugPrint('Exercise catalog unavailable: $error');
+        _catalogCache = const [];
+        return const <Record>[];
+      } finally {
+        _catalogLoad = null;
+      }
+    }();
+  }
+
+  /// Moves rows written under an older offline identifier onto the canonical
+  /// one, so a device that trained before this change keeps its history.
+  ///
+  /// Only runs for the offline account, and only for rows the canonical
+  /// identifier does not already hold.
+  Future<void> _adoptLegacyOfflineRows(String userId) async {
+    if (userId != offlineAccountId) return;
+    for (final legacy in _legacyOfflineIds) {
+      final rows = await _db!.query('edits',
+          columns: ['id'], where: 'uid = ?', whereArgs: [legacy], limit: 1);
+      if (rows.isEmpty) continue;
+      await _db!.update('edits', {'uid': userId},
+          where: 'uid = ? AND id NOT IN (SELECT id FROM edits WHERE uid = ?)',
+          whereArgs: [legacy, userId]);
+      await _db!.delete('edits', where: 'uid = ?', whereArgs: [legacy]);
+    }
   }
 
   void _rebuild() {
@@ -331,7 +473,9 @@ class TrainingStore extends ChangeNotifier {
   }
 
   Future<void> autoSync() async {
-    if (syncing || !ready || uid.isEmpty || uid == 'offline-local') return;
+    // Offline and demo accounts have no server identity, so syncing them can
+    // only fail. The old check knew one of the three spellings in use.
+    if (syncing || !ready || isOfflineAccount) return;
     try {
       await sync();
     } catch (_) {}
@@ -340,8 +484,7 @@ class TrainingStore extends ChangeNotifier {
   void _scheduleSyncRetry(String account) {
     if (!ready ||
         uid != account ||
-        account.isEmpty ||
-        account == 'offline-local' ||
+        isOfflineAccountId(account) ||
         _retryAttempts >= 7) return;
     _retryTimer?.cancel();
     _retryAttempts++;

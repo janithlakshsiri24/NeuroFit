@@ -47,6 +47,13 @@ dev_dependencies:
   integration_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  # Runs the real sqflite engine on the desktop test VM, so the training store
+  # and its migration are tested against SQLite rather than a hand-written fake.
+  sqflite_common_ffi: 2.3.3
+  # Pinned to 2.x deliberately: sqlite3 3.x builds SQLite through Flutter's
+  # native-assets hook, which needs a C toolchain. 2.x loads the system sqlite3
+  # library at runtime, so the tests run on a machine without MSVC.
+  sqlite3: ^2.4.0
 
 flutter:
   uses-material-design: true

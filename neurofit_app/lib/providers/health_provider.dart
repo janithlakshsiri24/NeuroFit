@@ -4,11 +4,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/biometric_data.dart';
 import '../models/readiness_score.dart';
 import '../services/health_connect_service.dart';
-import '../services/workout_session_store.dart';
+import '../training/training_store.dart';
 
 class HealthProvider extends ChangeNotifier {
+  HealthProvider({TrainingStore? trainingStore}) : _training = trainingStore;
+
   final HealthConnectService _healthService = HealthConnectService();
-  final WorkoutSessionStore _localStore = WorkoutSessionStore();
+
+  /// Canonical store for readiness. Readiness previously lived only in the
+  /// legacy workout store, so Progress, the weekly recalibration and this
+  /// provider each read it from a different place.
+  final TrainingStore? _training;
   ReadinessScore? _readinessScore;
   List<BiometricData> _biometricHistory = [];
   final List<ReadinessScore> _readinessHistory = [];
@@ -28,8 +34,9 @@ class HealthProvider extends ChangeNotifier {
   bool get hasHealthDataConsent => _healthDataConsent;
 
   Future<List<ReadinessScore>> loadReadinessHistory() async {
-    final userId = _activeUserId ?? _currentUid ?? 'local-user';
-    final stored = await _localStore.readinessHistoryFor(userId);
+    final userId =
+        TrainingStore.accountIdFor(_activeUserId ?? _currentUid);
+    final stored = await _canonicalReadiness(userId);
     String dayKey(ReadinessScore score) =>
         '${score.date.year}-${score.date.month}-${score.date.day}';
     final byDate = <String, ReadinessScore>{
@@ -38,6 +45,20 @@ class HealthProvider extends ChangeNotifier {
       if (_readinessScore != null) dayKey(_readinessScore!): _readinessScore!,
     };
     return byDate.values.toList()..sort((a, b) => b.date.compareTo(a.date));
+  }
+
+  Future<List<ReadinessScore>> _canonicalReadiness(String userId) async {
+    final training = _training;
+    if (training == null) return const [];
+    try {
+      if (!training.ready || training.uid != userId) {
+        await training.initialize(userId);
+      }
+      return training.readinessHistory();
+    } catch (error) {
+      debugPrint('Readiness history unavailable: $error');
+      return const [];
+    }
   }
 
   String get connectionStatus {
@@ -127,11 +148,19 @@ class HealthProvider extends ChangeNotifier {
     try {
       _readinessScore = await _healthService.calculateReadinessScore();
       if (_readinessScore?.score != null) {
-        final localUserId = _activeUserId ?? _currentUid ?? 'local-user';
-        try {
-          await _localStore.saveReadinessScore(localUserId, _readinessScore!);
-        } catch (error) {
-          debugPrint('Readiness score could not be cached locally: $error');
+        final localUserId =
+            TrainingStore.accountIdFor(_activeUserId ?? _currentUid);
+        final training = _training;
+        if (training != null) {
+          try {
+            if (!training.ready || training.uid != localUserId) {
+              await training.initialize(localUserId);
+            }
+            await training.recordReadiness(_readinessScore!);
+            training.autoSync();
+          } catch (error) {
+            debugPrint('Readiness score could not be stored: $error');
+          }
         }
       }
     } catch (_) {

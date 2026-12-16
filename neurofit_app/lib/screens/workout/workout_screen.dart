@@ -6,6 +6,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/workout_provider.dart';
 import '../../services/workout_catalog_service.dart';
 import '../../theme/neurofit_theme.dart';
+import '../../training/training_store.dart';
 import '../../widgets/bento_card.dart';
 import 'exercise_detail_screen.dart';
 
@@ -23,7 +24,8 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
   Future<void> _launch(WorkoutPlan plan) async {
     if (plan.exercises.isEmpty) return;
     final workout = context.read<WorkoutProvider>();
-    final userId = context.read<AuthProvider>().user?.id ?? 'local-user';
+    final userId =
+        TrainingStore.accountIdFor(context.read<AuthProvider>().user?.id);
     try {
       await workout.startWorkout(userId: userId, plan: plan);
     } catch (_) {

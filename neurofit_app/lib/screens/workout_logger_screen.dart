@@ -31,7 +31,8 @@ class _WorkoutLoggerScreenState extends State<WorkoutLoggerScreen> {
 
   Future<void> _initialize() async {
     final store = context.read<TrainingStore>();
-    final userId = context.read<AuthProvider>().user?.id ?? 'local-user';
+    final userId =
+        TrainingStore.accountIdFor(context.read<AuthProvider>().user?.id);
     if (!store.ready || store.uid != userId) await store.initialize(userId);
   }
 
