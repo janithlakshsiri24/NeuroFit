@@ -50,3 +50,4 @@ Thumbs.db
 
 # Local plugin/skill archives (not application source)
 *.zip
+neurofit_app/android/app/google-services.json
