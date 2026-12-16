@@ -3,7 +3,9 @@ import '../../config/theme.dart';
 import '../../models/exercise.dart';
 import 'widgets/exercise_timer.dart';
 import 'widgets/form_guide_overlay.dart';
-import '../../services/mediapipe_service.dart';
+import 'package:provider/provider.dart';
+import '../../providers/workout_provider.dart';
+import '../../providers/vision_coach_provider.dart';
 
 class ExerciseDetailScreen extends StatefulWidget {
   final Exercise exercise;
@@ -49,8 +51,32 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
     }
   }
 
-  void _advance() {
+  Future<void> _advance() async {
     if (_finished) return;
+    if (!_resting) {
+      final controller = TextEditingController(text: '${_exercise.reps}');
+      final reps = await showDialog<int>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+                  title: Text('Log ${_exercise.name} set'),
+                  content: TextField(
+                      controller: controller,
+                      keyboardType: TextInputType.number,
+                      decoration:
+                          const InputDecoration(labelText: 'Reps completed')),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(dialog),
+                        child: const Text('Cancel')),
+                    FilledButton(
+                        onPressed: () => Navigator.pop(
+                            dialog, int.tryParse(controller.text)),
+                        child: const Text('Save set')),
+                  ]));
+      controller.dispose();
+      if (!mounted || reps == null || reps < 0) return;
+      context.read<WorkoutProvider>().recordCompletedSet(_exercise.id, reps);
+    }
     setState(() {
       if (_resting) {
         _position++;
@@ -64,7 +90,6 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
   }
 
   bool _showFormGuide = true;
-  FormCorrection? _lastCorrection;
 
   @override
   Widget build(BuildContext context) {
@@ -137,7 +162,7 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
                         _divider(),
                         _buildStat('REPS', '${_exercise.reps}'),
                         _divider(),
-                        _buildStat('TIME', '30s'),
+                        _buildStat('TIME', '${_exercise.durationSeconds}s'),
                       ],
                     ),
                   ),
@@ -162,9 +187,12 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
                                 const SizedBox(height: 16),
                                 ExerciseTimer(
                                   key: ValueKey('$_position-$_resting'),
-                                  seconds: _resting ? 10 : 30,
+                                  seconds:
+                                      _resting ? 10 : _exercise.durationSeconds,
                                   autoStart: true,
-                                  onComplete: _advance,
+                                  onComplete: () {
+                                    if (_resting) _advance();
+                                  },
                                 ),
                               ],
                             ),
@@ -175,7 +203,8 @@ class _ExerciseDetailScreenState extends State<ExerciseDetailScreen> {
                       padding: const EdgeInsets.only(bottom: 16),
                       child: FormGuideOverlay(
                         exercise: _exercise,
-                        correction: _lastCorrection,
+                        correction:
+                            context.watch<VisionCoachProvider>().lastCorrection,
                       ),
                     ),
                   SizedBox(

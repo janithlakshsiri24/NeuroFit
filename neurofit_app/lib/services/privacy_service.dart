@@ -114,9 +114,10 @@ class PrivacyService {
         'legacyWorkouts': await sessionStore.exportLocalFor(uid),
         'preferences': {
           for (final key in prefs.getKeys().where((key) =>
-              key.contains(uid) ||
-              key.startsWith('nf_habit_') ||
-              key.startsWith('tutorial_')))
+              key == 'neurofit_profile_$uid' ||
+              key == '$_healthConsentPrefix$uid' ||
+              key == 'trainingCursor:$uid' ||
+              key == 'trainingMigrated:$uid'))
             key: prefs.get(key),
         },
       },
@@ -134,9 +135,10 @@ class PrivacyService {
     for (final key in prefs
         .getKeys()
         .where((key) =>
-            key.contains(uid) ||
-            key.startsWith('nf_habit_') ||
-            key.startsWith('tutorial_'))
+            key == 'neurofit_profile_$uid' ||
+            key == '$_healthConsentPrefix$uid' ||
+            key == 'trainingCursor:$uid' ||
+            key == 'trainingMigrated:$uid')
         .toList()) {
       await prefs.remove(key);
     }

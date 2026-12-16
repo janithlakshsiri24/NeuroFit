@@ -27,7 +27,7 @@ assets/data/exercises.json contains 1,324 metadata records from hasaneyldrm/exer
    - Tap-to-inspect interactive data point tooltips and KPI summary cards (Latest, Best, Avg, Goal).
 
 2. **Cardio & Distance Logging**:
-   - Integrated into the set logger modal in [training_screen.dart](file:///c:/Users/user/Desktop/NeuroFit/neurofit_app/lib/training/training_screen.dart).
+   - Integrated into the set logger modal in [training_screen.dart](neurofit_app/lib/training/training_screen.dart).
    - Allows logging Distance (km) and Duration (seconds), with real-time pace calculation (`min/km`).
    - Recorded sets format distance, time, and pace clearly in workout summaries and history.
 
@@ -36,11 +36,11 @@ assets/data/exercises.json contains 1,324 metadata records from hasaneyldrm/exer
    - Displays round progress (`Round X of Y`), with an alternating "Log Set" button that directs the user to the next exercise in the superset pair.
 
 4. **Automatic Background Sync**:
-   - Integrated into [training_store.dart](file:///c:/Users/user/Desktop/NeuroFit/neurofit_app/lib/training/training_store.dart) with `autoSync()`.
+   - Integrated into [training_store.dart](neurofit_app/lib/training/training_store.dart) with `autoSync()`.
    - Automatically triggered on screen load and upon completing a workout session when online.
 
 5. **Documentation Consolidation**:
-   - Root [README.md](file:///c:/Users/user/Desktop/NeuroFit/README.md) updated with full architecture diagrams, subsystem indexes, and operational workflows.
+   - Root [README.md](README.md) updated with full architecture diagrams, subsystem indexes, and operational workflows.
 
 ## Remaining work
 

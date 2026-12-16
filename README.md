@@ -64,7 +64,7 @@ NeuroFit is a Flutter fitness-coaching app with Firebase sign-in, Android Health
 
 3. **Advanced Offline Training Subsystem (`neurofit_app/lib/training`)**:
    - **1,324 Exercise Catalog** bundled locally from the MIT-licensed exercises-dataset.
-   - **Interactive Progression Charts** ([progression_chart.dart](file:///c:/Users/user/Desktop/NeuroFit/neurofit_app/lib/training/progression_chart.dart)): High-DPI canvas charts for estimated 1RM growth, session volume curves, and bodyweight tracking.
+   - **Interactive Progression Charts** ([progression_chart.dart](neurofit_app/lib/training/progression_chart.dart)): High-DPI canvas charts for estimated 1RM growth, session volume curves, and bodyweight tracking.
    - **Advanced Superset Execution**: Intelligent grouping of paired exercises with alternating round indicators (`Round X of Y: Exercise A1 → Exercise A2`) and quick-log actions.
    - **Cardio & Distance Logging**: Track distance (km) and duration (seconds) with live pace calculation (`min/km`).
    - **Plate Loading & Barbell Calculator**: Visual breakdown of barbell sleeve plate arrangements.

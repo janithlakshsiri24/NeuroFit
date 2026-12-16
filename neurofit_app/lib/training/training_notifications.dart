@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class TrainingNotifications {
   static final instance = TrainingNotifications();
@@ -53,7 +54,27 @@ class TrainingNotifications {
             UILocalNotificationDateInterpretation.absoluteTime);
   }
 
-  Future<void> weekly(int weekday, int hour, int minute, String name) async {
+  int reminderId(String routineId) {
+    var hash = 0;
+    for (final code in routineId.codeUnits) {
+      hash = (hash * 31 + code) & 0x3fffffff;
+    }
+    return 10000 + hash;
+  }
+
+  Future<bool> reminderEnabled(String routineId) async =>
+      (await SharedPreferences.getInstance()).getBool('reminder:$routineId') ??
+      false;
+
+  Future<void> disableReminder(String routineId) async {
+    await initialize();
+    await _plugin.cancel(reminderId(routineId));
+    await (await SharedPreferences.getInstance())
+        .setBool('reminder:$routineId', false);
+  }
+
+  Future<void> weekly(int weekday, int hour, int minute, String name,
+      {required String routineId}) async {
     await initialize();
     var date = tz.TZDateTime(tz.local, DateTime.now().year,
         DateTime.now().month, DateTime.now().day, hour, minute);
@@ -62,7 +83,7 @@ class TrainingNotifications {
       date = date.add(const Duration(days: 1));
     }
     await _plugin.zonedSchedule(
-        9100 + weekday,
+        reminderId(routineId),
         'NeuroFit workout',
         name,
         date,
@@ -74,10 +95,18 @@ class TrainingNotifications {
         uiLocalNotificationDateInterpretation:
             UILocalNotificationDateInterpretation.absoluteTime,
         matchDateTimeComponents: DateTimeComponents.dayOfWeekAndTime);
+    await (await SharedPreferences.getInstance())
+        .setBool('reminder:$routineId', true);
   }
 
   Future<void> cancelReminders() async {
     await initialize();
+    final prefs = await SharedPreferences.getInstance();
+    for (final key
+        in prefs.getKeys().where((key) => key.startsWith('reminder:'))) {
+      await _plugin.cancel(reminderId(key.substring('reminder:'.length)));
+      await prefs.setBool(key, false);
+    }
     for (var day = 1; day <= 7; day++) {
       await _plugin.cancel(9100 + day);
     }

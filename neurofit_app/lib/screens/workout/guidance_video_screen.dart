@@ -72,11 +72,13 @@ class _GuidanceVideoScreenState extends State<GuidanceVideoScreen> {
                   children: [
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Text(snapshot.hasError
-                        ? snapshot.error
-                            .toString()
-                            .replaceFirst('Exception: ', '')
-                        : 'No tutorials were found.', textAlign: TextAlign.center),
+                      child: Text(
+                          snapshot.hasError
+                              ? snapshot.error
+                                  .toString()
+                                  .replaceFirst('Exception: ', '')
+                              : 'No tutorials were found.',
+                          textAlign: TextAlign.center),
                     ),
                     TextButton(
                         onPressed: () => setState(_load),
@@ -121,7 +123,7 @@ class _GuidanceVideoScreenState extends State<GuidanceVideoScreen> {
                                   Text(video['title']!,
                                       style: const TextStyle(
                                           fontWeight: FontWeight.bold)),
-                                  Text(video['channel']!),
+                                  Text(video['channel'] ?? 'Unknown channel'),
                                   const Text('Watch in NeuroFit ▶'),
                                 ],
                               )),

@@ -7,8 +7,8 @@ class WorkoutSession {
   final DateTime startTime;
   final DateTime? endTime;
   final String status;
-  final int caloriesBurned;
-  final int averageHeartRate;
+  final int? caloriesBurned;
+  final int? averageHeartRate;
   final int formCorrections;
   final List<CompletedExercise> completedExercises;
   final String? notes;
@@ -40,17 +40,17 @@ class WorkoutSession {
         'caloriesBurned': caloriesBurned,
         'averageHeartRate': averageHeartRate,
         'formCorrections': formCorrections,
-        'completedExercises': completedExercises.map((e) => e.toJson()).toList(),
+        'completedExercises':
+            completedExercises.map((e) => e.toJson()).toList(),
         'notes': notes,
       };
 
   factory WorkoutSession.fromJson(Map<String, dynamic> json) => WorkoutSession(
         id: json['id'],
-        workoutPlanId:
-            pickString(json, ['workoutPlanId', 'workout_plan_id']),
+        workoutPlanId: pickString(json, ['workoutPlanId', 'workout_plan_id']),
         userId: pickString(json, ['userId', 'user_id'], fallback: 'local-user'),
-        startTime: DateTime.parse(
-            pickString(json, ['startTime', 'start_time'])),
+        startTime:
+            DateTime.parse(pickString(json, ['startTime', 'start_time'])),
         endTime: json['endTime'] != null
             ? DateTime.parse(json['endTime'])
             : (json['end_time'] != null
@@ -58,13 +58,14 @@ class WorkoutSession {
                 : null),
         status: json['status'],
         caloriesBurned:
-            pickInt(json, ['caloriesBurned', 'calories_burned']),
+            ((json['caloriesBurned'] ?? json['calories_burned']) as num?)
+                ?.toInt(),
         averageHeartRate:
-            pickInt(json, ['averageHeartRate', 'average_heart_rate']),
-        formCorrections:
-            pickInt(json, ['formCorrections', 'form_corrections']),
+            ((json['averageHeartRate'] ?? json['average_heart_rate']) as num?)
+                ?.toInt(),
+        formCorrections: pickInt(json, ['formCorrections', 'form_corrections']),
         completedExercises: ((json['completedExercises'] ??
-                    json['completed_exercises']) as List)
+                json['completed_exercises']) as List)
             .map((e) => CompletedExercise.fromJson(e))
             .toList(),
         notes: json['notes'],
@@ -75,7 +76,7 @@ class CompletedExercise {
   final String exerciseId;
   final int completedSets;
   final int completedReps;
-  final bool formCorrect;
+  final bool? formCorrect;
   final List<String> corrections;
 
   CompletedExercise({
@@ -99,8 +100,8 @@ class CompletedExercise {
         exerciseId: pickString(json, ['exerciseId', 'exercise_id']),
         completedSets: pickInt(json, ['completedSets', 'completed_sets']),
         completedReps: pickInt(json, ['completedReps', 'completed_reps']),
-        formCorrect: json['formCorrect'] ?? json['form_correct'] ?? true,
-        corrections: List<String>.from(
-            json['corrections'] ?? json['corrections'] ?? []),
+        formCorrect: json['formCorrect'] ?? json['form_correct'],
+        corrections:
+            List<String>.from(json['corrections'] ?? json['corrections'] ?? []),
       );
 }

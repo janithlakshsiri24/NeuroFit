@@ -59,9 +59,8 @@ class HealthConnectService {
       final value = point.value;
       samples.add(HealthSample(
         signal: signal,
-        value: value is NumericHealthValue
-            ? value.numericValue.toDouble()
-            : null,
+        value:
+            value is NumericHealthValue ? value.numericValue.toDouble() : null,
         from: point.dateFrom,
         to: point.dateTo,
       ));
@@ -90,6 +89,33 @@ class HealthConnectService {
         stressScore: null,
       ),
     ];
+  }
+
+  Future<List<BiometricData>> fetchDailyHrvSeries({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    if (!_authorized && !await requestPermissions()) return const [];
+    final points = await _health.getHealthDataFromTypes(
+      types: const [HealthDataType.HEART_RATE_VARIABILITY_RMSSD],
+      startTime: startDate,
+      endTime: endDate,
+    );
+    final samples = samplesFrom(_health.removeDuplicates(points))
+        .where((sample) => sample.value != null)
+        .toList()
+      ..sort((a, b) => a.to.compareTo(b.to));
+    final latestByDay = <String, HealthSample>{};
+    for (final sample in samples) {
+      final day = '${sample.to.year}-${sample.to.month}-${sample.to.day}';
+      latestByDay[day] = sample;
+    }
+    return latestByDay.values
+        .map((sample) => BiometricData(
+              timestamp: sample.to,
+              hrv: sample.value,
+            ))
+        .toList();
   }
 
   /// Read a window and reduce it, keeping the stage and trend detail that

@@ -286,8 +286,8 @@ class WorkoutProvider extends ChangeNotifier {
       userId: userId,
       startTime: startedAt,
       status: 'active',
-      caloriesBurned: 0,
-      averageHeartRate: 0,
+      caloriesBurned: null,
+      averageHeartRate: null,
       formCorrections: 0,
       completedExercises: [],
     );
@@ -302,16 +302,7 @@ class WorkoutProvider extends ChangeNotifier {
       return;
     }
     if (_currentSession != null) {
-      final completedExercises = _todaysWorkout?.exercises
-              .map((exercise) => CompletedExercise(
-                    exerciseId: exercise.id,
-                    completedSets: exercise.sets,
-                    completedReps: exercise.sets * exercise.reps,
-                    formCorrect: true,
-                    corrections: const [],
-                  ))
-              .toList() ??
-          _currentSession!.completedExercises;
+      final completedExercises = _currentSession!.completedExercises;
       final completedSession = WorkoutSession(
         id: _currentSession!.id,
         workoutPlanId: _currentSession!.workoutPlanId,
@@ -355,6 +346,56 @@ class WorkoutProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> abandonWorkout() async {
+    if (!_isWorkoutActive || _currentSession == null) return;
+    if (_trainingSessionId != null &&
+        _trainingStore.ready &&
+        _trainingStore.uid == _currentSession!.userId) {
+      await _trainingStore.edit('session', _trainingSessionId!, {
+        'finished': false,
+        'abandoned': true,
+        'finishedAt': DateTime.now().toIso8601String(),
+      });
+      _trainingStore.autoSync();
+    }
+    _currentSession = null;
+    _trainingSessionId = null;
+    _isWorkoutActive = false;
+    notifyListeners();
+  }
+
+  void recordCompletedSet(String exerciseId, int reps) {
+    final session = _currentSession;
+    if (!_isWorkoutActive || session == null || reps < 0) return;
+    final exercises = List<CompletedExercise>.from(session.completedExercises);
+    final index = exercises.indexWhere((e) => e.exerciseId == exerciseId);
+    final previous = index < 0 ? null : exercises[index];
+    final updated = CompletedExercise(
+      exerciseId: exerciseId,
+      completedSets: (previous?.completedSets ?? 0) + 1,
+      completedReps: (previous?.completedReps ?? 0) + reps,
+      formCorrect: null,
+      corrections: previous?.corrections ?? const [],
+    );
+    if (index < 0) {
+      exercises.add(updated);
+    } else {
+      exercises[index] = updated;
+    }
+    _currentSession = WorkoutSession(
+      id: session.id,
+      workoutPlanId: session.workoutPlanId,
+      userId: session.userId,
+      startTime: session.startTime,
+      status: session.status,
+      caloriesBurned: session.caloriesBurned,
+      averageHeartRate: session.averageHeartRate,
+      formCorrections: session.formCorrections,
+      completedExercises: exercises,
+    );
+    notifyListeners();
+  }
+
   void updateCaloriesBurned(int calories) {
     if (!_isWorkoutActive || _currentSession == null || calories < 0) return;
     _currentSession = WorkoutSession(
@@ -364,7 +405,7 @@ class WorkoutProvider extends ChangeNotifier {
       startTime: _currentSession!.startTime,
       endTime: _currentSession!.endTime,
       status: _currentSession!.status,
-      caloriesBurned: _currentSession!.caloriesBurned + calories,
+      caloriesBurned: (_currentSession!.caloriesBurned ?? 0) + calories,
       averageHeartRate: _currentSession!.averageHeartRate,
       formCorrections: _currentSession!.formCorrections,
       completedExercises: _currentSession!.completedExercises,
@@ -388,5 +429,4 @@ class WorkoutProvider extends ChangeNotifier {
     );
     notifyListeners();
   }
-
 }

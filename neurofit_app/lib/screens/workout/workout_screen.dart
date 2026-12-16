@@ -56,6 +56,15 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           ));
         }
       }
+    } else {
+      try {
+        await workout.abandonWorkout();
+      } catch (_) {
+        if (mounted)
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content:
+                  Text('Could not save the abandoned workout. Please retry.')));
+      }
     }
   }
 

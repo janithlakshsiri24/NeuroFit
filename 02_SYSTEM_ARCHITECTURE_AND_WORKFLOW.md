@@ -194,9 +194,11 @@ Android package ID and iOS bundle ID still use example `com.example...` names; t
 | AI Coach | Backend training router | Optional OpenAI-compatible endpoint and server credential; not tested against live provider |
 | MongoDB/PostgreSQL | DB wrappers, Docker Compose | Compose structure validates; live DB connection not tested in this audit |
 
-No payment gateway, cloud storage, object upload route or WebSocket client integration was found. The Node package returns a retired message and is not used by Flutter.
+No payment gateway, cloud storage, object upload route or WebSocket client integration was found. The retired Node gateway is absent from the active tree.
 
 ## H. Installation, execution, testing and troubleshooting
+
+The local training MCP entry point reads `NEUROFIT_MCP_UID` to select the Firebase UID whose training history it may access. Set it only for a trusted local operator; it is not an application login mechanism.
 
 ### Prerequisites
 
@@ -272,7 +274,7 @@ Audit run on this workspace: Flutter analysis completed with **0 errors, 0 warni
 
 ## I. Deployment architecture and operational limits
 
-The only checked-in deployment orchestration is a local Docker Compose stack for PostgreSQL, MongoDB and FastAPI. Flutter has Android/iOS/web/Windows project folders but no store-ready release signing setup. No CI pipeline, production orchestrator, managed secrets, backup/restore scripts, migration framework, distributed rate limiter, monitoring/alerting or production ingress configuration was found.
+The checked-in deployment orchestration is a local Docker Compose stack for PostgreSQL, MongoDB and FastAPI. `.github/workflows/ci.yml` runs Flutter analysis and tests, backend tests and Compose configuration checks on pushes and pull requests. Flutter has Android/iOS/web/Windows project folders but no store-ready release signing setup. No production orchestrator, managed secrets, backup/restore scripts, migration framework, distributed rate limiter, monitoring/alerting or production ingress configuration was found.
 
 Production deployment needs HTTPS termination, strict CORS, private database networks, managed credentials/rotation, backups, observability, release signing and device/provider verification. Compose's backend container listens on `0.0.0.0` internally; do not expose it publicly without a trusted TLS/authenticated ingress.
 
@@ -313,7 +315,7 @@ NeuroFit/
 ├── backend/                 FastAPI, database setup and tests
 ├── neurofit_app/             Flutter application, platform projects, assets and tests
 ├── video_library/            Tutorial manifest used by assignment tooling
-├── Extra/                    Local archive for verified non-runtime/reference/generated items; ignored by Git
+├── .github/workflows/        CI checks
 ├── 01_CREDENTIALS_AND_API_KEYS.md
 ├── 02_SYSTEM_ARCHITECTURE_AND_WORKFLOW.md
 ├── .gitignore
@@ -324,30 +326,9 @@ NeuroFit/
 
 Detailed module responsibilities are in section F. The app's source folders are organized under `neurofit_app/lib/{config,models,providers,screens,services,theme,training,utils,widgets}`. Backend source is in `backend/fastapi/app/{database,models,routers,services}`. Tests remain beside their relevant Flutter/backend project.
 
-### Verified items moved into `Extra/`
+### Local archive and cleanup
 
-The following verified non-runtime, retired, reference or generated items were moved into `Extra/`; paths retain their original relative hierarchy:
-
-```text
-Proposal.pdf -> Extra/Proposal.pdf
-Proposal.pdf.txt -> Extra/Proposal.pdf.txt
-Interim Report_E248337.pdf -> Extra/Interim Report_E248337.pdf
-Interim Report_E248337.pdf.txt -> Extra/Interim Report_E248337.pdf.txt
-Interim Report_E248337.docx -> Extra/Interim Report_E248337.docx
-Important Code Snippets/ -> Extra/Important Code Snippets/
-UIs/ -> Extra/UIs/
-reference_frames/ -> Extra/reference_frames/
-wireframes/ -> Extra/wireframes/
-Workouts Videos/ -> Extra/Workouts Videos/
-test_pyramid.jpg -> Extra/test_pyramid.jpg
-backend/node/ -> Extra/backend/node/ (retired stub and its local dependencies)
-neurofit_app/build/ -> Extra/neurofit_app/build/ (generated build output)
-neurofit_app/build/ -> Extra/neurofit_app/build_after_final_verification/ (fresh output from final debug build; existing archive was preserved)
-neurofit_app/ios/Flutter/ephemeral/ -> Extra/neurofit_app/ios/Flutter/ephemeral/ (generated Flutter intermediates)
-docs/ -> Extra/docs/ (empty directory left by the earlier documentation layout)
-```
-
-No file is permanently deleted. The archive contents stay local and are ignored by Git to avoid publishing academic reports, large media and generated build artifacts; only `Extra/.gitkeep` is tracked so the required folder exists in a clone.
+The owner moved the earlier `Extra/` archive outside this repository. It is not required to build the active application. Phase 8 removed two unreferenced Dart source files and four unused direct Flutter dependencies. The unreferenced `neurofit_app/assets/images/` (35.7 MB) and `neurofit_app/assets/icons/` (1.9 MB) directories were moved to `C:/Users/user/Desktop/Extra/neurofit_app/assets/`, preserving their contents while removing them from the app bundle and active project.
 
 Security configuration scan: no populated `.env` file or private credential file was found. Pattern matches were limited to Firebase Android/iOS client configuration, which contains public client identifiers by design; this is not a secret-management scanner or penetration test. Compiled Android dependency files in the archived build include class names containing `PrivateKey`, not private key material.
 
@@ -355,10 +336,10 @@ Security configuration scan: no populated `.env` file or private credential file
 
 - `.github/modernize/java-upgrade/` contains local tool-hook scripts; retained because it may be developer tooling.
 - `neurofit_app/run_err.txt` / `run_log.txt`, if present, are ignored diagnostics and were not moved because their content may contain sensitive runtime details.
-- `workout_guides/` and `workout_lists/` remain active because backend tutorial assignment and video manifest tooling read them.
+- `workout_lists/` is used by video manifest tooling. `workout_guides/` has no verified runtime reference and remains for manual review.
 - `video_library/` remains active because assignment scripts read and write its manifests/checkpoint.
 - `neurofit_app/.dart_tool/` was retained because it contains local tool/browser state; it is generated but not safely classifiable as disposable user data.
-- `.video-tools/` remains in place as an empty local tooling directory; its purpose is not established by current contents.
+- `.video-tools/` contains local vendored video tooling and is outside the app runtime.
 - Any folder whose role is unclear stays where it is until the owner identifies it.
 
 ## L. Development guidelines

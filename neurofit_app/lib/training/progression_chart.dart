@@ -23,7 +23,9 @@ class _ProgressionChartViewState extends State<ProgressionChartView> {
     final store = widget.store;
     final sessions = store
         .rows('session')
-        .where((s) => s['finished'] == true || store.sets(s).isNotEmpty)
+        .where((s) =>
+            s['abandoned'] != true &&
+            (s['finished'] == true || store.sets(s).isNotEmpty))
         .toList()
       ..sort((a, b) => '${a['date']}'.compareTo('${b['date']}'));
 
@@ -110,8 +112,7 @@ class _ProgressionChartViewState extends State<ProgressionChartView> {
     );
   }
 
-  Widget _buildExerciseSelector(
-      List<String> exerciseIds, TrainingStore store) {
+  Widget _buildExerciseSelector(List<String> exerciseIds, TrainingStore store) {
     if (exerciseIds.isEmpty) {
       return const SizedBox.shrink();
     }
@@ -272,8 +273,10 @@ class _ProgressionChartViewState extends State<ProgressionChartView> {
                   final width = constraints.maxWidth;
                   if (points.length <= 1) return;
                   final step = (width - 40) / (points.length - 1);
-                  final touchX = (details.localPosition.dx - 20).clamp(0.0, width - 40);
-                  final idx = (touchX / step).round().clamp(0, points.length - 1);
+                  final touchX =
+                      (details.localPosition.dx - 20).clamp(0.0, width - 40);
+                  final idx =
+                      (touchX / step).round().clamp(0, points.length - 1);
                   setState(() => _selectedPointIndex = idx);
                 },
                 child: CustomPaint(
@@ -318,7 +321,8 @@ class _ProgressionChartViewState extends State<ProgressionChartView> {
       children: [
         Text(
           label.toUpperCase(),
-          style: const TextStyle(fontSize: 10, color: NF.textMuted, letterSpacing: 0.5),
+          style: const TextStyle(
+              fontSize: 10, color: NF.textMuted, letterSpacing: 0.5),
         ),
         const SizedBox(height: 2),
         Text(
@@ -388,16 +392,19 @@ class _ChartPainter extends CustomPainter {
     // 3 Grid horizontal lines with value labels
     for (var i = 0; i <= 2; i++) {
       final y = padTop + chartH * (i / 2);
-      canvas.drawLine(Offset(padLeft, y), Offset(size.width - padRight, y), gridPaint);
+      canvas.drawLine(
+          Offset(padLeft, y), Offset(size.width - padRight, y), gridPaint);
       final val = maxV - (i / 2) * (maxV - minV);
       final textSpan = TextSpan(text: val.toInt().toString(), style: textStyle);
-      final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr)..layout();
+      final tp = TextPainter(text: textSpan, textDirection: TextDirection.ltr)
+        ..layout();
       tp.paint(canvas, Offset(padLeft - tp.width - 6, y - tp.height / 2));
     }
 
     // Optional Target Goal Line
     if (targetLine != null && targetLine! >= minV && targetLine! <= maxV) {
-      final goalY = padTop + chartH * (1 - (targetLine! - minV) / (maxV - minV));
+      final goalY =
+          padTop + chartH * (1 - (targetLine! - minV) / (maxV - minV));
       final goalPaint = Paint()
         ..color = NF.coral.withValues(alpha: 0.8)
         ..strokeWidth = 1.5
@@ -423,7 +430,8 @@ class _ChartPainter extends CustomPainter {
       final x = points.length == 1
           ? padLeft + chartW / 2
           : padLeft + (chartW / (points.length - 1)) * i;
-      final y = padTop + chartH * (1 - (points[i].value - minV) / (maxV - minV));
+      final y =
+          padTop + chartH * (1 - (points[i].value - minV) / (maxV - minV));
       offsets.add(Offset(x, y));
     }
 
@@ -485,8 +493,10 @@ class _ChartPainter extends CustomPainter {
             ? points[i].date.substring(5)
             : points[i].date;
         final span = TextSpan(text: dateLabel, style: textStyle);
-        final tp = TextPainter(text: span, textDirection: TextDirection.ltr)..layout();
-        tp.paint(canvas, Offset(offsets[i].dx - tp.width / 2, padTop + chartH + 6));
+        final tp = TextPainter(text: span, textDirection: TextDirection.ltr)
+          ..layout();
+        tp.paint(
+            canvas, Offset(offsets[i].dx - tp.width / 2, padTop + chartH + 6));
       }
     }
   }

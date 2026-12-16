@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>NeuroFit uses the camera for on-device exercise form coaching.</string>
 	<!-- Replace setup placeholders with values from Meta App Settings. -->
 	<key>FacebookAppID</key>
 	<string>841123515763141</string>

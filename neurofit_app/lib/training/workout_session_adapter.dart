@@ -96,9 +96,13 @@ WorkoutSession? workoutSessionFromTrainingRecord(
     // An imported session keeps the status it had when it was archived;
     // anything else is finished-means-completed as before.
     status: record['completionStatus'] as String? ??
-        (record['finished'] == true ? 'completed' : 'active'),
-    caloriesBurned: (record['caloriesBurned'] as num?)?.toInt() ?? 0,
-    averageHeartRate: (record['averageHeartRate'] as num?)?.toInt() ?? 0,
+        (record['abandoned'] == true
+            ? 'abandoned'
+            : record['finished'] == true
+                ? 'completed'
+                : 'active'),
+    caloriesBurned: (record['caloriesBurned'] as num?)?.toInt(),
+    averageHeartRate: (record['averageHeartRate'] as num?)?.toInt(),
     formCorrections: (record['formCorrections'] as num?)?.toInt() ?? 0,
     completedExercises: completedExercises,
     notes: record['notes'] as String?,

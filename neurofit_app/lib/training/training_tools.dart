@@ -19,6 +19,23 @@ class TrainingTools extends StatefulWidget {
 class _TrainingToolsState extends State<TrainingTools> {
   String source = 'NeuroFit JSON';
   bool pounds = false, busy = false;
+  bool _isAdmin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAdmin();
+  }
+
+  Future<void> _checkAdmin() async {
+    try {
+      await widget.store.request('/training/admin');
+      if (mounted) setState(() => _isAdmin = true);
+    } catch (_) {
+      if (mounted) setState(() => _isAdmin = false);
+    }
+  }
+
   Future<void> perform(Future<void> Function() fn) async {
     setState(() => busy = true);
     try {
@@ -40,9 +57,10 @@ class _TrainingToolsState extends State<TrainingTools> {
         TextButton(
             onPressed: busy ? null : () => perform(coach),
             child: const Text('AI coach: draft and review a plan')),
-        TextButton(
-            onPressed: busy ? null : () => perform(admin),
-            child: const Text('Administrator activity')),
+        if (_isAdmin)
+          TextButton(
+              onPressed: busy ? null : () => perform(admin),
+              child: const Text('Administrator activity')),
         const Text('Import workout history', style: TextStyle(fontSize: 22)),
         DropdownButton<String>(
             value: source,
@@ -52,7 +70,7 @@ class _TrainingToolsState extends State<TrainingTools> {
                 'FitNotes',
                 'Strong',
                 'Hevy',
-                'Apple Health'
+                'Apple Health XML'
               ])
                 DropdownMenuItem(value: s, child: Text(s))
             ],

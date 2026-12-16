@@ -225,9 +225,14 @@ class _TrainingScreenState extends State<TrainingScreen> {
                   onPressed: () => action(() async {
                         if (await TrainingNotifications.instance.permission())
                           await TrainingNotifications.instance.weekly(
-                              routine['weekday'], 18, 0, '${routine['name']}');
+                              routine['weekday'], 18, 0, '${routine['name']}',
+                              routineId: '${routine['id']}');
                       }),
-                  child: const Text('Remind at 18:00'))
+                  child: const Text('Remind at 18:00')),
+              TextButton(
+                  onPressed: () => action(() => TrainingNotifications.instance
+                      .disableReminder('${routine['id']}')),
+                  child: const Text('Turn off reminder'))
             ])
           ]))
       ]);
@@ -385,7 +390,11 @@ class _TrainingScreenState extends State<TrainingScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
-                  s['finished'] == true ? 'Finished' : 'In Progress',
+                  s['abandoned'] == true
+                      ? 'Abandoned'
+                      : s['finished'] == true
+                          ? 'Finished'
+                          : 'In Progress',
                   style: TextStyle(
                     color: s['finished'] == true ? NF.accent : NF.warning,
                     fontSize: 11.5,

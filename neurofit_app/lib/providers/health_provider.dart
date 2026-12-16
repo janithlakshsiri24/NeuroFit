@@ -17,6 +17,7 @@ class HealthProvider extends ChangeNotifier {
   final TrainingStore? _training;
   ReadinessScore? _readinessScore;
   List<BiometricData> _biometricHistory = [];
+  List<BiometricData> _hrvSeries = [];
   final List<ReadinessScore> _readinessHistory = [];
   bool _isLoading = false;
   bool _isConnected = false;
@@ -27,6 +28,7 @@ class HealthProvider extends ChangeNotifier {
 
   ReadinessScore? get readinessScore => _readinessScore;
   List<BiometricData> get biometricHistory => _biometricHistory;
+  List<BiometricData> get hrvSeries => _hrvSeries;
   List<ReadinessScore> get readinessHistory => _readinessHistory;
   bool get isLoading => _isLoading;
   bool get isConnected => _isConnected;
@@ -34,8 +36,7 @@ class HealthProvider extends ChangeNotifier {
   bool get hasHealthDataConsent => _healthDataConsent;
 
   Future<List<ReadinessScore>> loadReadinessHistory() async {
-    final userId =
-        TrainingStore.accountIdFor(_activeUserId ?? _currentUid);
+    final userId = TrainingStore.accountIdFor(_activeUserId ?? _currentUid);
     final stored = await _canonicalReadiness(userId);
     String dayKey(ReadinessScore score) =>
         '${score.date.year}-${score.date.month}-${score.date.day}';
@@ -79,6 +80,7 @@ class HealthProvider extends ChangeNotifier {
       _readinessScore = null;
       _readinessHistory.clear();
       _biometricHistory = [];
+      _hrvSeries = [];
     }
     _activeUserId = uid;
     final prefs = await SharedPreferences.getInstance();
@@ -125,6 +127,7 @@ class HealthProvider extends ChangeNotifier {
       _isAvailable = false;
       _readinessScore = null;
       _biometricHistory = [];
+      _hrvSeries = [];
       notifyListeners();
       return;
     }
@@ -185,6 +188,7 @@ class HealthProvider extends ChangeNotifier {
   }) async {
     if (!_healthDataConsent) {
       _biometricHistory = [];
+      _hrvSeries = [];
       notifyListeners();
       return;
     }
@@ -196,8 +200,13 @@ class HealthProvider extends ChangeNotifier {
         startDate: startDate,
         endDate: endDate,
       );
+      _hrvSeries = await _healthService.fetchDailyHrvSeries(
+        startDate: startDate,
+        endDate: endDate,
+      );
     } catch (_) {
       _biometricHistory = [];
+      _hrvSeries = [];
     }
 
     _isLoading = false;

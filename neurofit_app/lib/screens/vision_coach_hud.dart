@@ -9,6 +9,8 @@ import '../providers/vision_coach_provider.dart';
 import '../services/mediapipe_service.dart';
 import '../training/training_store.dart';
 import '../theme/neurofit_theme.dart';
+import 'workout/youtube_tutorial_player.dart';
+import '../widgets/wellness_disclaimer.dart';
 
 class VisionCoachHud extends StatefulWidget {
   const VisionCoachHud(
@@ -25,6 +27,8 @@ class VisionCoachHud extends StatefulWidget {
 
 class _VisionCoachHudState extends State<VisionCoachHud> {
   VisionCoachProvider? _provider;
+  static const _supported = ['Squat', 'Push-up', 'Plank', 'Lunge'];
+  late String _exerciseName;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -34,6 +38,12 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
   @override
   void initState() {
     super.initState();
+    _exerciseName = _supported.firstWhere(
+      (name) => widget.exerciseName
+          .toLowerCase()
+          .contains(name == 'Push-up' ? 'push' : name.toLowerCase()),
+      orElse: () => _supported.first,
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<VisionCoachProvider>().initializeCamera();
     });
@@ -98,7 +108,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                             fontSize: 10,
                             letterSpacing: 1.2,
                             color: NeuroFitTokens.cyan)),
-                    Text(widget.exerciseName,
+                    Text(_exerciseName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -111,7 +121,28 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                       fontFeatures: [FontFeature.tabularFigures()])),
               const SizedBox(width: 12),
             ])),
+            if (!coach.isAnalyzing)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: _HudPill(
+                    child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: DropdownButton<String>(
+                    value: _exerciseName,
+                    isExpanded: true,
+                    underline: const SizedBox.shrink(),
+                    items: _supported
+                        .map((name) =>
+                            DropdownMenuItem(value: name, child: Text(name)))
+                        .toList(),
+                    onChanged: (name) {
+                      if (name != null) setState(() => _exerciseName = name);
+                    },
+                  ),
+                )),
+              ),
             const Spacer(),
+            const WellnessDisclaimer(),
             _HudPill(
                 child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -131,6 +162,19 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                   ? NeuroFitTokens.alert
                                   : NeuroFitTokens.textPrimary)),
                       const SizedBox(height: 12),
+                      if (coach.currentTutorial?['videoId'] != null)
+                        TextButton.icon(
+                          onPressed: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (_) => YoutubeTutorialPlayer(
+                                      videoId:
+                                          coach.currentTutorial!['videoId']!,
+                                      title: coach.currentTutorial!['title'] ??
+                                          'Form tutorial'))),
+                          icon: const Icon(Icons.play_circle_outline),
+                          label: const Text('Watch form tutorial'),
+                        ),
                       SizedBox(
                           width: double.infinity,
                           child: FilledButton(
@@ -141,7 +185,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                       coach.stopAnalysis();
                                     } else {
                                       coach.startAnalysis(
-                                          exerciseName: widget.exerciseName);
+                                          exerciseName: _exerciseName);
                                     }
                                   },
                             child: Text(coach.isAnalyzing

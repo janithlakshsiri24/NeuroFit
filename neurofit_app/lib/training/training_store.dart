@@ -29,7 +29,9 @@ class TrainingStore extends ChangeNotifier {
 
   /// The account whose data to read and write, given a signed-in user id.
   static String accountIdFor(String? signedInId) =>
-      (signedInId == null || signedInId.isEmpty) ? offlineAccountId : signedInId;
+      (signedInId == null || signedInId.isEmpty)
+          ? offlineAccountId
+          : signedInId;
 
   /// True when this account exists only on the device and cannot sync.
   static bool isOfflineAccountId(String id) =>
@@ -171,8 +173,9 @@ class TrainingStore extends ChangeNotifier {
 
   @visibleForTesting
   Future<bool> hasMigrated(String account) async =>
-      (await SharedPreferences.getInstance()).getBool('trainingMigrated:$account') ==
-          true;
+      (await SharedPreferences.getInstance())
+          .getBool('trainingMigrated:$account') ==
+      true;
 
   Future<void> recordFormEvent({
     required String exerciseName,
@@ -200,7 +203,8 @@ class TrainingStore extends ChangeNotifier {
 
   String? _activeSessionId() {
     final active = rows('session')
-        .where((session) => session['finished'] != true)
+        .where((session) =>
+            session['finished'] != true && session['abandoned'] != true)
         .toList()
       ..sort((a, b) => '${b['date']}'.compareTo('${a['date']}'));
     return active.isEmpty ? null : active.first['id'] as String?;

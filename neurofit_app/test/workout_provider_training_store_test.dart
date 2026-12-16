@@ -74,11 +74,18 @@ void main() {
     expect(active['finished'], isFalse);
     expect(active['snapshot'], isNotEmpty);
 
+    expect(provider.todaysWorkout!.exercises, isNotEmpty);
+    final exercise = provider.todaysWorkout!.exercises.first;
+    provider.recordCompletedSet(exercise.id, 8);
     await provider.endWorkout();
     final completed = store.rows('session').single;
     expect(completed['finished'], isTrue);
     expect(DateTime.tryParse('${completed['finishedAt']}'), isNotNull);
-    expect(completed['completedExercises'], isNotEmpty);
+    expect(completed['completedExercises'], hasLength(1));
+    expect(
+        (completed['completedExercises'] as List).single['completedReps'], 8);
+    expect(completed['caloriesBurned'], isNull);
+    expect(completed['averageHeartRate'], isNull);
     expect(provider.history.single.status, 'completed');
 
     provider.dispose();

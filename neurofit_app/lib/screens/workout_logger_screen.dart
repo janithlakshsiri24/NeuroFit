@@ -152,6 +152,21 @@ class _WorkoutLoggerScreenState extends State<WorkoutLoggerScreen> {
       });
   }
 
+  Future<void> _abandon(TrainingStore store) async {
+    if (_sessionId == null) return;
+    await store.edit('session', _sessionId!, {
+      'finished': false,
+      'abandoned': true,
+      'finishedAt': DateTime.now().toIso8601String(),
+    });
+    store.autoSync();
+    if (mounted)
+      setState(() {
+        _sessionId = null;
+        _restEnd = null;
+      });
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = context.watch<TrainingStore>();
@@ -265,6 +280,10 @@ class _WorkoutLoggerScreenState extends State<WorkoutLoggerScreen> {
                           ? null
                           : () => _finish(store),
                       child: const Text('Finish workout'))),
+              TextButton(
+                onPressed: () => _abandon(store),
+                child: const Text('Abandon workout'),
+              ),
             ],
           ])),
       bottomSheet: session == null
@@ -331,7 +350,10 @@ class _ExerciseCard extends StatelessWidget {
                 style: const TextStyle(
                     fontSize: 17, fontWeight: FontWeight.w700))),
         IconButton(
-            onPressed: onCamera,
+            onPressed: ['squat', 'push', 'plank', 'lunge']
+                    .any((movement) => name.toLowerCase().contains(movement))
+                ? onCamera
+                : null,
             tooltip: 'AI Camera Form Check',
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             icon: const Icon(Icons.camera_alt_outlined,

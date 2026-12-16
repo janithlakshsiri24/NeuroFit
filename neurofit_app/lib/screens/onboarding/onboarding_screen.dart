@@ -4,6 +4,9 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../theme/neurofit_theme.dart';
 import '../../widgets/bento_card.dart';
+import '../../widgets/wellness_disclaimer.dart';
+import '../../services/privacy_service.dart';
+import '../../providers/health_provider.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -24,6 +27,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   String _experience = 'intermediate';
   int _workoutDays = 4;
   bool _saving = false;
+  bool _healthConsent = false;
 
   static const _titles = [
     'Build your profile',
@@ -50,6 +54,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (user == null || _saving) return;
     setState(() => _saving = true);
     try {
+      if (_healthConsent) {
+        try {
+          await PrivacyService().saveHealthConsent(user.id, true);
+          if (mounted) {
+            await context.read<HealthProvider>().setHealthDataConsent(true,
+                userId: user.id, requestPermissions: false);
+          }
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+              content: Text(
+                  'Health data consent could not be saved. You can enable it later in Privacy controls.'),
+            ));
+          }
+        }
+      }
       await auth.completeOnboarding(user.copyWith(
         age: _age,
         gender: _gender,
@@ -67,6 +87,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       } else {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(auth.error!)));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not finish onboarding: $error')));
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -219,6 +244,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     onTap: () => setState(() => _workoutDays = day))
             ]),
             const SizedBox(height: 24),
+            const WellnessDisclaimer(),
+            CheckboxListTile(
+              value: _healthConsent,
+              onChanged: (value) =>
+                  setState(() => _healthConsent = value ?? false),
+              title: const Text('Use Health Connect data for readiness'),
+              subtitle: const Text(
+                  'Optional. You can change this in Privacy controls.'),
+            ),
             const _MicroLabel('EXPERIENCE LEVEL'),
             const SizedBox(height: 10),
             _choices([

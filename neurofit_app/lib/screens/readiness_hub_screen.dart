@@ -10,6 +10,7 @@ import '../providers/workout_provider.dart';
 import '../services/privacy_service.dart';
 import '../theme/neurofit_theme.dart';
 import '../widgets/bento_card.dart';
+import '../widgets/wellness_disclaimer.dart';
 
 class ReadinessHubScreen extends StatefulWidget {
   const ReadinessHubScreen({super.key, this.onStartWorkout});
@@ -58,7 +59,7 @@ class _ReadinessHubScreenState extends State<ReadinessHubScreen> {
             : score.score! >= 60
                 ? 'Ready for Moderate Training'
                 : 'Prioritize Recovery';
-    final hrv = health.biometricHistory
+    final hrv = health.hrvSeries
         .where((e) => e.hrv != null)
         .map((e) => e.hrv!)
         .toList();
@@ -95,6 +96,7 @@ class _ReadinessHubScreenState extends State<ReadinessHubScreen> {
                     color: NeuroFitTokens.cyan),
               ),
               const SizedBox(height: 16),
+              const WellnessDisclaimer(),
               BentoCard(
                 glowColor: NeuroFitTokens.cyan,
                 child: SizedBox(

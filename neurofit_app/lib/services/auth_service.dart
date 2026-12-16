@@ -341,6 +341,9 @@ class AuthService {
     try {
       await _googleSignIn.signOut();
     } catch (_) {}
+    try {
+      await FacebookAuth.instance.logOut();
+    } catch (_) {}
   }
 
   UserProfile _buildUserProfile(User user) {

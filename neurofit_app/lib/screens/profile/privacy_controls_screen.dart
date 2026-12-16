@@ -40,10 +40,8 @@ class _PrivacyControlsScreenState extends State<PrivacyControlsScreen> {
       final consent = await _privacy.loadHealthConsent(uid);
       if (mounted) {
         setState(() => _healthConsent = consent);
-        await context
-            .read<HealthProvider>()
-            .setHealthDataConsent(consent,
-                userId: uid, requestPermissions: false);
+        await context.read<HealthProvider>().setHealthDataConsent(consent,
+            userId: uid, requestPermissions: false);
       }
     }
     if (mounted) setState(() => _loading = false);
@@ -56,13 +54,12 @@ class _PrivacyControlsScreenState extends State<PrivacyControlsScreen> {
       await _privacy.saveHealthConsent(uid, accepted);
       if (!mounted) return;
       setState(() => _healthConsent = accepted);
-      await context
-          .read<HealthProvider>()
-          .setHealthDataConsent(accepted,
-              userId: uid, requestPermissions: false);
+      await context.read<HealthProvider>().setHealthDataConsent(accepted,
+          userId: uid, requestPermissions: false);
       if (mounted && accepted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-            content: Text('Consent saved. Health Connect permission is next.')));
+            content: Text(
+                'Consent saved. Check Health Connect permissions if needed.')));
       }
     } catch (error) {
       if (mounted) _message('Could not update consent: $error');
@@ -76,6 +73,7 @@ class _PrivacyControlsScreenState extends State<PrivacyControlsScreen> {
     final profile = auth.user;
     if (profile == null) return;
     setState(() => _busy = true);
+    File? exportFile;
     try {
       final data = await _privacy.exportAccount(
         profile: profile,
@@ -86,14 +84,19 @@ class _PrivacyControlsScreenState extends State<PrivacyControlsScreen> {
       final directory = await getTemporaryDirectory();
       final file = File(
           '${directory.path}/neurofit-account-${DateTime.now().millisecondsSinceEpoch}.json');
-      await file.writeAsString(
-          const JsonEncoder.withIndent('  ').convert(data),
+      exportFile = file;
+      await file.writeAsString(const JsonEncoder.withIndent('  ').convert(data),
           flush: true);
       await Share.shareXFiles([XFile(file.path)],
           text: 'NeuroFit complete account data export');
     } catch (error) {
       if (mounted) _message('Export could not be completed: $error');
     } finally {
+      try {
+        if (exportFile != null && await exportFile.exists()) {
+          await exportFile.delete();
+        }
+      } catch (_) {}
       if (mounted) setState(() => _busy = false);
     }
   }

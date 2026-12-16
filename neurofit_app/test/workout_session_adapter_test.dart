@@ -57,6 +57,43 @@ void main() {
         isNull);
   });
 
+  test('unmeasured metrics and form stay unknown after a round trip', () {
+    final session = WorkoutSession(
+      id: 'new',
+      workoutPlanId: 'plan',
+      userId: 'u',
+      startTime: DateTime(2026, 12, 10),
+      status: 'completed',
+      caloriesBurned: null,
+      averageHeartRate: null,
+      formCorrections: 0,
+      completedExercises: [
+        CompletedExercise(
+          exerciseId: 'squat',
+          completedSets: 1,
+          completedReps: 8,
+          formCorrect: null,
+          corrections: const [],
+        )
+      ],
+    );
+    final restored = workoutSessionFromTrainingRecord(
+        {'id': 'new', ...legacyWorkoutFields(session)}, 'u')!;
+    expect(restored.caloriesBurned, isNull);
+    expect(restored.averageHeartRate, isNull);
+    expect(restored.completedExercises.single.formCorrect, isNull);
+  });
+
+  test('abandoned session does not rehydrate as active', () {
+    final restored = workoutSessionFromTrainingRecord({
+      'id': 'abandoned',
+      'date': '2026-12-10T09:00:00',
+      'finished': false,
+      'abandoned': true,
+    }, 'u')!;
+    expect(restored.status, 'abandoned');
+  });
+
   test('legacy imports use stable per-session entity identities', () {
     WorkoutSession session(String id) => WorkoutSession(
           id: id,
