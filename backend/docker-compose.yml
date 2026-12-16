@@ -29,23 +29,22 @@ services:
   mongodb:
     image: mongo:7
     restart: unless-stopped
-    # Authentication is opt-in. Setting MONGO_ROOT_USERNAME and
-    # MONGO_ROOT_PASSWORD in backend/.env enables it, but MongoDB only creates
-    # that user when the data directory is initialised, so an existing
-    # mongo_data volume will NOT gain the user and the API will fail to
-    # authenticate. Enabling auth on an existing volume therefore means either
-    # creating the user by hand or discarding the volume, which destroys local
-    # data -- do that deliberately, not as a side effect of this file.
+    # Authentication is required. MongoDB creates this user only when the data
+    # directory is first initialised, so pointing a NEW credential at an
+    # existing mongo_data volume will not create the user and the API will fail
+    # to authenticate; that volume has to be recreated, which discards its
+    # contents. The password must be URL-safe, because it is interpolated into
+    # MONGODB_URI below.
     environment:
-      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:-}
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:-}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME:?Set MONGO_ROOT_USERNAME in backend/.env}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in backend/.env}
     ports:
       - "127.0.0.1:${MONGO_HOST_PORT:-27017}:27017"
     volumes:
       - mongo_data:/data/db
       - ./database/mongodb/init.js:/docker-entrypoint-initdb.d/init.js:ro
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' || exit 1"]
+      test: ["CMD-SHELL", "mongosh --quiet -u \"$$MONGO_INITDB_ROOT_USERNAME\" -p \"$$MONGO_INITDB_ROOT_PASSWORD\" --authenticationDatabase admin --eval 'db.adminCommand({ping:1}).ok' || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -65,9 +64,8 @@ services:
         condition: service_healthy
     environment:
       POSTGRES_DSN: ${POSTGRES_DSN:?Set POSTGRES_DSN in backend/.env}
-      # Falls back to the unauthenticated URI so an existing volume keeps
-      # working; set MONGODB_URI explicitly once auth is enabled.
-      MONGODB_URI: ${MONGODB_URI:-mongodb://mongodb:27017/neurofit}
+      # Authenticates against the admin database, where the root user lives.
+      MONGODB_URI: ${MONGODB_URI:-mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongodb:27017/neurofit?authSource=admin}
       ENV: ${ENV:-development}
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-}
       FORM_ANALYSIS_INTERNAL_TOKEN: ${FORM_ANALYSIS_INTERNAL_TOKEN:-}

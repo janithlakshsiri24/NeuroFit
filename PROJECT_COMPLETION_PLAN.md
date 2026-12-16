@@ -331,9 +331,11 @@ $ flutter analyze
 | INF-3 | The image runs as unprivileged `appuser` (uid 10001), declares a `HEALTHCHECK`, sets `PYTHONUNBUFFERED`, and starts uvicorn with `--proxy-headers`, without which the passkey rate limiter keys on the proxy address rather than the caller's. A `.dockerignore` keeps `.env`, caches, `.git` and any service-account key out of the build context. | VERIFIED |
 | INF-4 | The Firebase service-account key is mounted read-only at `/run/secrets/firebase`. `GOOGLE_APPLICATION_CREDENTIALS` previously named a path that was never present in the image, so Firebase credentials could not load however it was set. | VERIFIED |
 | INF-5 | `numpy` removed (nothing imports it) and `mcp` added (`training_mcp.py` imports `mcp.server.fastmcp` and it was missing from the image). | VERIFIED |
-| INF-6 | MongoDB authentication is available through `MONGO_ROOT_USERNAME` / `MONGO_ROOT_PASSWORD`, **off by default**. See the blocker below. | IN PROGRESS |
+| INF-6 | MongoDB now **requires** authentication. `MONGO_ROOT_USERNAME` and `MONGO_ROOT_PASSWORD` are mandatory, the health check authenticates, and `MONGODB_URI` is built against `authSource=admin`. | VERIFIED |
 
-**MongoDB authentication is deliberately not enabled.** MongoDB creates the root user only when the data directory is first initialised. Turning authentication on against the existing `backend_mongo_data` volume would not create the user, so the API would fail to authenticate; the only remedies are creating the user by hand or discarding the volume, and discarding it destroys local data. That is a destructive change to existing data and is not mine to make silently, so the switch is wired, documented in `.env.example`, and left off. Enabling it is a one-line change once the user confirms the volume may be recreated.
+**MongoDB authentication is now enabled, with the volume recreated on the user's explicit instruction.** MongoDB creates the root user only when the data directory is first initialised, so authentication could not be turned on without recreating `backend_mongo_data`. Before removing it the volume was inspected: it held the `neurofit` database with `readiness_scores` and `workout_sessions` both at **0 documents**, so only empty scaffolding was discarded and no user data was lost. `infra_mongo_data`, which belongs to a separate running stack, was not touched.
+
+Enforcement was tested rather than assumed: an unauthenticated `listDatabases` is refused with `Unauthorized`, and the same command with credentials succeeds.
 
 **`/api/form/analyze` was kept, against the plan, and here is why.** The phase called for removing it as an unused route carrying a shared static token. Reading it changed the premise: `require_internal_service_token` compares with `hmac.compare_digest` and returns 503 when no token is configured, so it fails closed and is not the liability the finding described. What remains is an architectural argument — it duplicates the on-device pose analysis and has no client caller — which is a product decision rather than a defect. Deleting roughly 300 lines of tested code (`form_analyzer.py` plus 9 passing tests) on an architectural preference is not something to do unprompted, so the route stands and the decision is referred to the user.
 
@@ -355,6 +357,11 @@ $ curl 127.0.0.1:58000/health
 
 $ docker compose -p neurofit-verify exec fastapi id
 uid=10001(appuser) gid=999(appuser) groups=999(appuser)
+
+$ docker compose -p neurofit-verify exec mongodb mongosh --eval 'db.adminCommand({listDatabases:1})'
+REFUSED: Unauthorized                            # authentication is enforced
+$ ... mongosh -u neurofit -p *** --authenticationDatabase admin ...
+OK: admin,config,local,neurofit
 
 $ docker compose -p neurofit-verify ps
 fastapi   Up (healthy)    mongodb   Up (healthy)    postgres   Up (healthy)
