@@ -1,370 +1,429 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../config/routes.dart';
 import '../models/readiness_score.dart';
 import '../providers/auth_provider.dart';
 import '../providers/health_provider.dart';
-import '../services/workout_session_store.dart';
 import '../theme/neurofit_theme.dart';
+import '../training/training_screen.dart';
 import '../training/training_store.dart';
-import '../widgets/bento_card.dart';
+import '../widgets/design_system_components.dart';
 
+/// Activity history sourced only from the canonical local TrainingStore.
+/// The parent navigation shell supplies the shared five-slot bar with Activity
+/// selected; this screen intentionally does not add a second navigation bar.
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
+
   @override
   State<ProgressScreen> createState() => _ProgressScreenState();
 }
 
 class _ProgressScreenState extends State<ProgressScreen> {
-  int _days = 7;
-  List<ReadinessScore> _scores = [];
+  static const _filters = ['All', 'Sessions', 'Readiness', 'Form Checks'];
+
+  String _filter = 'All';
+  bool _loading = true;
+  String? _error;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    Future.microtask(_load);
   }
 
   Future<void> _load() async {
     if (!mounted) return;
-    final userId = TrainingStore.accountIdFor(
-        context.read<AuthProvider>().user?.id);
-    final training = context.read<TrainingStore>();
-    if (!training.ready || training.uid != userId) {
-      await training.initialize(userId);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final profile = context.read<AuthProvider>().user;
+      final store = context.read<TrainingStore>();
+      await store.initialize(TrainingStore.accountIdFor(profile?.id));
+      if (!mounted) return;
+      setState(() => _loading = false);
+
+      // Sync only the TrainingStore operation log in the background. The
+      // displayed rows remain the store's canonical local materialized view.
+      unawaited(store.autoSync());
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = 'Your activity history could not be loaded. Try again.';
+        });
+      }
     }
-    if (!mounted) return;
-    // Runs once per account. It used to re-page the entire remote history and
-    // rewrite the legacy rows on every visit to this screen.
-    final legacy = WorkoutSessionStore();
-    await training.migrateLegacyHistory(
-      workouts: () => legacy.historyFor(userId),
-      readiness: () => legacy.readinessHistoryFor(userId),
-    );
-    training.autoSync();
-    if (mounted) setState(() => _scores = training.readinessHistory());
   }
 
   @override
   Widget build(BuildContext context) {
-    final liveScores = context.watch<HealthProvider>().readinessHistory;
-    final scores = {
-      for (final score in [..._scores, ...liveScores])
-        score.date.toIso8601String(): score
-    }.values.toList();
-    final start = DateTime.now().subtract(Duration(days: _days - 1));
-    final from = DateTime(start.year, start.month, start.day);
-    final training = context.watch<TrainingStore>();
-    final localSessions = training.ready
-        ? training
-            .rows('session')
-            .where((row) =>
-                row['finished'] == true &&
-                _trainingDate(row) != null &&
-                !_trainingDate(row)!.isBefore(from))
-            .toList()
-        : <Map<String, dynamic>>[];
-    final formEvents = training.ready
-        ? training.formHistory(limit: 8)
-        : <Map<String, dynamic>>[];
-    return Scaffold(
-        body: SafeArea(
-            child: RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 112),
+    final store = context.watch<TrainingStore>();
+    final health = context.watch<HealthProvider>();
+
+    return Theme(
+      data: NeuroFitUiTheme.light,
+      child: Scaffold(
+        backgroundColor: NeuroFitUiTokens.bg,
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: _loading
+                ? _loadingView()
+                : _error != null
+                    ? _errorView()
+                    : !store.ready
+                        ? _loadingView()
+                        : _activityView(store, health),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _loadingView() => const SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            NeuroFitUiSpace.screenPadding,
+            NeuroFitUiSpace.s4,
+            NeuroFitUiSpace.screenPadding,
+            NeuroFitUiSpace.navContentInset,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              UiText('Activity', style: UiTextStyle.display),
+              SizedBox(height: NeuroFitUiSpace.s1),
+              UiSkeletonBlock(width: 220),
+              SizedBox(height: NeuroFitUiSpace.s3),
+              UiSkeletonBlock(width: 190, height: 42),
+              SizedBox(height: NeuroFitUiSpace.s2),
+              UiSkeletonBlock(width: 240),
+              SizedBox(height: NeuroFitUiSpace.s4),
+              UiSkeletonBlock(height: 76),
+              SizedBox(height: NeuroFitUiSpace.s4),
+              UiSkeletonBlock(height: 145),
+              SizedBox(height: NeuroFitUiSpace.s4),
+              UiSkeletonBlock(height: 96),
+              SizedBox(height: NeuroFitUiSpace.s3),
+              UiSkeletonBlock(height: 96),
+            ],
+          ),
+        ),
+      );
+
+  Widget _errorView() => SafeArea(
+        child: UiScreen(
+          child: UiErrorState(
+            title: 'Activity unavailable',
+            help: _error ?? 'Your local activity history could not be loaded.',
+            onRetry: _load,
+          ),
+        ),
+      );
+
+  Widget _activityView(TrainingStore store, HealthProvider health) {
+    final sessions = store.rows('session');
+    final readiness = store.readinessHistory();
+    final formChecks =
+        store.formHistory(limit: store.rows('form_event').length);
+    final allRecords = _makeRecords(sessions, readiness, formChecks);
+    final filtered = allRecords
+        .where((record) => _filter == 'All' || record.kind.label == _filter)
+        .toList();
+
+    final completedSessions = sessions
+        .where((session) =>
+            session['finished'] == true && session['abandoned'] != true)
+        .length;
+    final totalSessions = sessions.length;
+
+    return SafeArea(
+      child: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            NeuroFitUiSpace.screenPadding,
+            NeuroFitUiSpace.s4,
+            NeuroFitUiSpace.screenPadding,
+            NeuroFitUiSpace.navContentInset,
+          ),
           children: [
-            const Text('Progress',
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            const Text('READINESS & TRAINING',
-                style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 1.2,
-                    color: NeuroFitTokens.cyan)),
-            const SizedBox(height: 18),
-            Row(
-                children: [7, 30]
-                    .map((days) => Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                              label: Text('$days days'),
-                              selected: _days == days,
-                              onSelected: (_) => setState(() => _days = days)),
-                        ))
-                    .toList()),
-            const SizedBox(height: 12),
-            BentoCard(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  const Text('Readiness vs estimated load',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  const Text(
-                      'Load = session minutes × 2, capped at 100. A visual estimate.',
-                      style: TextStyle(
-                          color: NeuroFitTokens.textSecondary, fontSize: 11)),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                      height: 140,
-                      width: double.infinity,
-                      child: CustomPaint(
-                          painter: _TrendPainter(
-                              days: _days,
-                              scores: scores,
-                              trainingSessions: localSessions,
-                              firstDay: from))),
-                  const SizedBox(height: 10),
-                  const Row(children: [
-                    _Legend('Readiness', NeuroFitTokens.cyan),
-                    SizedBox(width: 18),
-                    _Legend('Estimated load', NeuroFitTokens.lime),
-                  ]),
-                  if (scores.where((s) => !s.date.isBefore(from)).isEmpty &&
-                      localSessions.isEmpty)
-                    const Padding(
-                        padding: EdgeInsets.only(top: 12),
-                        child: Text('No readings or workouts yet.',
-                            style: TextStyle(
-                                color: NeuroFitTokens.textSecondary))),
-                ])),
-            const SizedBox(height: 12),
-            BentoCard(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  const Text('Workout consistency',
-                      style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 5),
-                  Text('${localSessions.length} sessions in $_days days',
-                      style:
-                          const TextStyle(color: NeuroFitTokens.textSecondary)),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                      height: 60,
-                      width: double.infinity,
-                      child: CustomPaint(
-                          painter:
-                              _ConsistencyPainter(localSessions, _days, from))),
-                ])),
-            const SizedBox(height: 18),
-            const Text('Recent sessions',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            if (localSessions.isEmpty)
-              const BentoCard(
-                  child: Text('No completed sessions in this period.',
-                      style: TextStyle(color: NeuroFitTokens.textSecondary))),
-            for (final session in localSessions.take(8))
-              Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: BentoCard(
-                      child: Row(children: [
-                    const Icon(Icons.fitness_center_outlined,
-                        color: NeuroFitTokens.cyan),
-                    const SizedBox(width: 12),
-                    Expanded(
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                          Text(
-                              '${session['name'] ?? 'Workout'} · ${_trainingDate(session)!.month}/${_trainingDate(session)!.day}',
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.w700)),
-                          Text(_trainingActivitySummary(training, session),
-                              style: const TextStyle(
-                                  color: NeuroFitTokens.textSecondary,
-                                  fontSize: 12)),
-                        ])),
-                  ]))),
-            const SizedBox(height: 18),
-            const Text('Recent form feedback',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            if (formEvents.isEmpty)
-              const BentoCard(
-                  child: Text(
-                      'Form corrections will appear here after a camera check.',
-                      style: TextStyle(color: NeuroFitTokens.textSecondary))),
-            for (final event in formEvents)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: BentoCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                          '${event['exerciseName'] ?? 'Exercise'} · ${event['issue'] ?? 'Form cue'}',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text('${event['correction'] ?? ''}',
-                          style: const TextStyle(
-                              color: NeuroFitTokens.textSecondary)),
-                      const SizedBox(height: 5),
-                      Text(_formEventDate(event['recordedAt']),
-                          style: const TextStyle(
-                              fontSize: 11,
-                              color: NeuroFitTokens.textSecondary)),
-                    ],
+            const UiText('Activity', style: UiTextStyle.display),
+            const SizedBox(height: NeuroFitUiSpace.s1),
+            UiText(
+              '${allRecords.length} local history records',
+              style: UiTextStyle.caption,
+              color: NeuroFitUiTokens.inkMuted,
+            ),
+            const SizedBox(height: NeuroFitUiSpace.s3),
+            Wrap(
+              spacing: NeuroFitUiSpace.s2,
+              runSpacing: NeuroFitUiSpace.s2,
+              children: [
+                UiBadge(
+                  label: health.isConnected
+                      ? 'Health Connect Connected'
+                      : 'Health Connect Disconnected',
+                  icon: health.isConnected
+                      ? Icons.favorite_outline_rounded
+                      : Icons.heart_broken_outlined,
+                ),
+                UiBadge(
+                  label: _syncStatus(store),
+                  icon: store.isOfflineAccount
+                      ? Icons.cloud_off_outlined
+                      : store.syncing
+                          ? Icons.sync_rounded
+                          : Icons.cloud_done_outlined,
+                ),
+              ],
+            ),
+            const SizedBox(height: NeuroFitUiSpace.s5),
+            UiDarkStatsCard(
+              stats: [
+                (value: _count(completedSessions), label: 'Completed sessions'),
+                (value: _count(readiness.length), label: 'Readiness days'),
+                (value: _count(formChecks.length), label: 'Form checks'),
+              ],
+              progress: totalSessions == 0
+                  ? 0
+                  : (completedSessions / totalSessions).clamp(0.0, 1.0),
+              progressLabel: totalSessions == 0
+                  ? 'No session records yet'
+                  : '$completedSessions of $totalSessions sessions completed',
+              actionLabel: 'Sync',
+              onAction: store.isOfflineAccount ? null : store.autoSync,
+            ),
+            const SizedBox(height: NeuroFitUiSpace.s5),
+            Wrap(
+              spacing: NeuroFitUiSpace.s2,
+              runSpacing: NeuroFitUiSpace.s2,
+              children: [
+                for (final filter in _filters)
+                  UiChip(
+                    label: filter,
+                    selected: _filter == filter,
+                    onTap: () => setState(() => _filter = filter),
+                  ),
+              ],
+            ),
+            const SizedBox(height: NeuroFitUiSpace.s4),
+            if (allRecords.isEmpty)
+              UiEmptyState(
+                title: 'No activity recorded yet',
+                help: health.isConnected
+                    ? 'Readiness, workouts, and form checks saved on this device will appear here.'
+                    : 'Health Connect is disconnected. Workout and form history saved on this device will appear here.',
+                action: 'Browse workouts',
+                onAction: () => Navigator.pushNamed(context, AppRoutes.workout),
+                icon: Icons.insights_outlined,
+              )
+            else if (filtered.isEmpty)
+              UiEmptyState(
+                title: 'No ${_filter.toLowerCase()} yet',
+                help:
+                    'Try another filter or keep training to build your history.',
+                action: 'Show all activity',
+                onAction: () => setState(() => _filter = 'All'),
+                icon: Icons.filter_list_rounded,
+              )
+            else ...[
+              UiText(
+                _filter == 'All' ? 'Recent activity' : _filter,
+                style: UiTextStyle.title2,
+              ),
+              const SizedBox(height: NeuroFitUiSpace.s3),
+              for (final record in filtered.take(100)) ...[
+                Padding(
+                  padding: const EdgeInsets.only(bottom: NeuroFitUiSpace.s2),
+                  child: _activityCard(context, store, record),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _activityCard(
+      BuildContext context, TrainingStore store, _ActivityRecord record) {
+    return UiSurfaceCard(
+      onTap: record.kind == _ActivityKind.session
+          ? () => Navigator.push<void>(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SessionScreen(
+                    routineId: '${record.data['routineId'] ?? ''}',
+                    sessionId: '${record.data['id'] ?? ''}',
                   ),
                 ),
-              ),
-          ]),
-    )));
+              )
+          : null,
+      padding: const EdgeInsets.all(NeuroFitUiSpace.s3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: NeuroFitUiSpace.touchTarget,
+            height: NeuroFitUiSpace.touchTarget,
+            decoration: BoxDecoration(
+              color: NeuroFitUiTokens.surface,
+              borderRadius: BorderRadius.circular(NeuroFitUiRadius.md),
+            ),
+            child: Icon(record.kind.icon, color: NeuroFitUiTokens.ink),
+          ),
+          const SizedBox(width: NeuroFitUiSpace.s3),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                UiText(record.title,
+                    style: UiTextStyle.bodyStrong, maxLines: 2),
+                const SizedBox(height: NeuroFitUiSpace.s1),
+                UiText(record.subtitle,
+                    style: UiTextStyle.caption,
+                    color: NeuroFitUiTokens.inkMuted,
+                    maxLines: 3),
+                const SizedBox(height: NeuroFitUiSpace.s1),
+                UiText(_formatDate(record.date),
+                    style: UiTextStyle.caption,
+                    color: NeuroFitUiTokens.inkMuted),
+              ],
+            ),
+          ),
+          if (record.kind == _ActivityKind.session)
+            const Icon(Icons.chevron_right_rounded,
+                color: NeuroFitUiTokens.inkMuted),
+        ],
+      ),
+    );
+  }
+
+  List<_ActivityRecord> _makeRecords(
+    List<Record> sessions,
+    List<ReadinessScore> readiness,
+    List<Record> formChecks,
+  ) {
+    final records = <_ActivityRecord>[
+      for (final session in sessions)
+        if (_date(session['date']) case final date?)
+          _ActivityRecord(
+            kind: _ActivityKind.session,
+            date: date,
+            title: '${session['name'] ?? 'Workout session'}',
+            subtitle: _sessionSummary(session, context.read<TrainingStore>()),
+            data: session,
+          ),
+      for (final score in readiness)
+        _ActivityRecord(
+          kind: _ActivityKind.readiness,
+          date: score.date,
+          title: 'Readiness · ${score.score ?? '—'}',
+          subtitle: _readinessSummary(score),
+          data: score.toJson(),
+        ),
+      for (final formCheck in formChecks)
+        if (_date(formCheck['recordedAt']) case final date?)
+          _ActivityRecord(
+            kind: _ActivityKind.formCheck,
+            date: date,
+            title:
+                '${formCheck['exerciseName'] ?? 'Exercise'} · ${formCheck['issue'] ?? 'Form check'}',
+            subtitle:
+                '${formCheck['correction'] ?? 'No correction details recorded.'} · ${formCheck['severity'] ?? 'Info'}',
+            data: formCheck,
+          ),
+    ];
+    records.sort((a, b) => b.date.compareTo(a.date));
+    return records;
+  }
+
+  String _sessionSummary(Record session, TrainingStore store) {
+    final sets = store.sets(session).length;
+    final status = session['abandoned'] == true
+        ? 'Abandoned'
+        : session['finished'] == true
+            ? 'Completed'
+            : 'In progress';
+    final snapshot = session['snapshot'];
+    final exerciseCount = snapshot is List ? snapshot.length : 0;
+    final details = sets > 0 ? '$sets sets logged' : '$exerciseCount exercises';
+    return '$status · $details';
+  }
+
+  String _readinessSummary(ReadinessScore score) {
+    final used = score.signalsUsed.isEmpty
+        ? 'No measured signals'
+        : 'Used: ${score.signalsUsed.join(', ')}';
+    final missing = score.signalsMissing.isEmpty
+        ? ''
+        : ' · Missing: ${score.signalsMissing.join(', ')}';
+    return '${score.category} · $used$missing';
+  }
+
+  String _syncStatus(TrainingStore store) {
+    if (store.isOfflineAccount) return 'Local Mode';
+    if (store.syncing) return 'Syncing';
+    final message = store.syncMessage?.toLowerCase() ?? '';
+    if (message.contains('saved on this phone') || message.contains('sync:')) {
+      return 'Saved locally · Sync unavailable';
+    }
+    if (message.contains('conflict')) return 'Sync review needed';
+    if (message.contains('synchronized')) return 'Synced';
+    if (store.pending > 0) return '${store.pending} changes pending';
+    return 'No pending sync changes';
+  }
+
+  String _count(int value) => value == 0 ? '—' : '$value';
+
+  DateTime? _date(Object? value) => DateTime.tryParse('$value');
+
+  String _formatDate(DateTime date) {
+    final local = date.toLocal();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(local.year, local.month, local.day);
+    final dateLabel = day == today
+        ? 'Today'
+        : day == today.subtract(const Duration(days: 1))
+            ? 'Yesterday'
+            : '${local.month}/${local.day}/${local.year}';
+    final hour = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final period = local.hour >= 12 ? 'PM' : 'AM';
+    return '$dateLabel · $hour:$minute $period';
   }
 }
 
-DateTime? _trainingDate(Map<String, dynamic> session) =>
-    DateTime.tryParse('${session['date'] ?? ''}');
+enum _ActivityKind {
+  session('Sessions', Icons.fitness_center_outlined),
+  readiness('Readiness', Icons.insights_outlined),
+  formCheck('Form Checks', Icons.accessibility_new_rounded);
 
-int _trainingMinutes(Map<String, dynamic> session) {
-  final start = _trainingDate(session);
-  final end = DateTime.tryParse('${session['finishedAt'] ?? ''}');
-  if (start == null || end == null) return 0;
-  return math.max(0, end.difference(start).inMinutes);
-}
-
-String _trainingActivitySummary(
-    TrainingStore store, Map<String, dynamic> session) {
-  final setCount = store.sets(session).length;
-  if (setCount > 0) return '${_trainingMinutes(session)} min · $setCount sets';
-  final snapshot = session['snapshot'];
-  final exercises = snapshot is List ? snapshot.length : 0;
-  return '${_trainingMinutes(session)} min · $exercises exercises';
-}
-
-String _formEventDate(Object? value) {
-  final date = DateTime.tryParse('$value')?.toLocal();
-  if (date == null) return '';
-  final hour = date.hour.toString().padLeft(2, '0');
-  final minute = date.minute.toString().padLeft(2, '0');
-  return '${date.month}/${date.day} at $hour:$minute';
-}
-
-class _Legend extends StatelessWidget {
-  const _Legend(this.label, this.color);
+  const _ActivityKind(this.label, this.icon);
   final String label;
-  final Color color;
-  @override
-  Widget build(BuildContext context) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        const SizedBox(width: 6),
-        Text(label,
-            style: const TextStyle(
-                color: NeuroFitTokens.textSecondary, fontSize: 11)),
-      ]);
+  final IconData icon;
 }
 
-class _TrendPainter extends CustomPainter {
-  const _TrendPainter(
-      {required this.days,
-      required this.scores,
-      required this.trainingSessions,
-      required this.firstDay});
-  final int days;
-  final List<ReadinessScore> scores;
-  final List<Map<String, dynamic>> trainingSessions;
-  final DateTime firstDay;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final grid = Paint()
-      ..color = NeuroFitTokens.borderTop
-      ..strokeWidth = 1;
-    for (var i = 0; i <= 4; i++) {
-      final y = size.height * i / 4;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
-    }
-    final readiness = <int, double>{};
-    for (final score in scores) {
-      final i = DateTime(score.date.year, score.date.month, score.date.day)
-          .difference(firstDay)
-          .inDays;
-      if (i >= 0 && i < days && score.score != null) {
-        readiness[i] = score.score!.toDouble();
-      }
-    }
-    final load = <int, double>{};
-    for (final session in trainingSessions) {
-      final day = _trainingDate(session);
-      if (day == null) continue;
-      final i =
-          DateTime(day.year, day.month, day.day).difference(firstDay).inDays;
-      if (i >= 0 && i < days) {
-        load[i] = math.min(100, (load[i] ?? 0) + _trainingMinutes(session) * 2);
-      }
-    }
-    void draw(Map<int, double> values, Color color) {
-      final entries = values.entries.toList()
-        ..sort((a, b) => a.key.compareTo(b.key));
-      final paint = Paint()
-        ..color = color
-        ..strokeWidth = 2
-        ..style = PaintingStyle.stroke;
-      for (var i = 0; i < entries.length; i++) {
-        final point = Offset(
-            entries[i].key / math.max(1, days - 1) * size.width,
-            size.height * (1 - entries[i].value / 100));
-        canvas.drawCircle(point, 3, Paint()..color = color);
-        if (i > 0 && entries[i].key - entries[i - 1].key == 1) {
-          final prior = Offset(
-              entries[i - 1].key / math.max(1, days - 1) * size.width,
-              size.height * (1 - entries[i - 1].value / 100));
-          canvas.drawLine(prior, point, paint);
-        }
-      }
-    }
+class _ActivityRecord {
+  const _ActivityRecord({
+    required this.kind,
+    required this.date,
+    required this.title,
+    required this.subtitle,
+    required this.data,
+  });
 
-    draw(readiness, NeuroFitTokens.cyan);
-    draw(load, NeuroFitTokens.lime);
-  }
-
-  @override
-  bool shouldRepaint(covariant _TrendPainter oldDelegate) =>
-      oldDelegate.days != days ||
-      oldDelegate.scores != scores ||
-      oldDelegate.trainingSessions != trainingSessions;
-}
-
-class _ConsistencyPainter extends CustomPainter {
-  const _ConsistencyPainter(this.trainingSessions, this.days, this.firstDay);
-  final List<Map<String, dynamic>> trainingSessions;
-  final int days;
-  final DateTime firstDay;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final counts = List<int>.filled(days, 0);
-    for (final session in trainingSessions) {
-      final day = _trainingDate(session);
-      if (day == null) continue;
-      final i =
-          DateTime(day.year, day.month, day.day).difference(firstDay).inDays;
-      if (i >= 0 && i < days) counts[i]++;
-    }
-    final width = size.width / days;
-    for (var i = 0; i < days; i++) {
-      final height =
-          counts[i] == 0 ? 4.0 : math.min(60.0, 16.0 + counts[i] * 16);
-      canvas.drawRRect(
-          RRect.fromRectAndRadius(
-              Rect.fromLTWH(i * width + 2, size.height - height,
-                  math.max(2, width - 4), height),
-              const Radius.circular(3)),
-          Paint()
-            ..color =
-                counts[i] == 0 ? NeuroFitTokens.elevated : NeuroFitTokens.cyan);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ConsistencyPainter oldDelegate) =>
-      oldDelegate.trainingSessions != trainingSessions ||
-      oldDelegate.days != days;
+  final _ActivityKind kind;
+  final DateTime date;
+  final String title;
+  final String subtitle;
+  final Record data;
 }
