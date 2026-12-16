@@ -14,6 +14,7 @@ import '../screens/profile/privacy_controls_screen.dart';
 import '../screens/coach/ai_coach_screen.dart';
 import '../screens/onboarding/welcome_screen.dart';
 import '../screens/calendar/calendar_screen.dart';
+import '../screens/design_gallery_screen.dart';
 
 class AppRoutes {
   static const String welcome = '/welcome';
@@ -29,6 +30,7 @@ class AppRoutes {
   static const String goals = '/goals';
   static const String training = '/training';
   static const String session = '/session';
+  static const String designGallery = '/design-gallery';
 
   static Map<String, WidgetBuilder> get routes => {
         welcome: (_) => const WelcomeScreen(),
@@ -44,9 +46,9 @@ class AppRoutes {
         goals: (_) => const RequireAccount(child: GoalsScreen()),
         training: (_) => const RequireAccount(child: TrainingScreen()),
         session: (_) => const SessionGate(),
+        designGallery: (_) => const DesignGalleryScreen(),
         '/account-security': (_) =>
             const RequireAccount(child: AccountSecurityScreen()),
-        '/privacy': (_) =>
-            const RequireAccount(child: PrivacyControlsScreen()),
+        '/privacy': (_) => const RequireAccount(child: PrivacyControlsScreen()),
       };
 }
