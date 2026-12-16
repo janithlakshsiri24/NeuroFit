@@ -64,7 +64,7 @@ class _NeuroFitShellState extends State<NeuroFitShell> {
         _select(0);
         break;
       case 'Workouts':
-        _select(2);
+        Navigator.pushNamed(context, AppRoutes.workout);
         break;
       case 'Activity':
         _select(3);

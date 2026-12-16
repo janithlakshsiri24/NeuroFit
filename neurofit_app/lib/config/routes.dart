@@ -37,7 +37,11 @@ class AppRoutes {
         login: (_) => const LoginScreen(),
         register: (_) => const RegisterScreen(),
         onboarding: (_) => const RequireAccount(child: OnboardingScreen()),
-        home: (_) => const RequireAccount(child: NeuroFitShell()),
+        home: (context) {
+          final initialTab =
+              ModalRoute.of(context)?.settings.arguments as int? ?? 0;
+          return RequireAccount(child: NeuroFitShell(initialTab: initialTab));
+        },
         calendar: (_) => const RequireAccount(child: CalendarScreen()),
         workout: (_) => const RequireAccount(child: WorkoutScreen()),
         visionCoach: (_) => const RequireAccount(child: VisionCoachHud()),
