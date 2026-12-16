@@ -150,7 +150,13 @@ abstract final class PoseAnalyzer {
     if (name.contains('push')) return _evaluatePushUp(exerciseName, landmarks);
     if (name.contains('plank')) return _evaluatePlank(exerciseName, landmarks);
     if (name.contains('lunge')) return _evaluateLunge(exerciseName, landmarks);
-    return _goodForm(exerciseName);
+    return FormCorrection(
+      exerciseName: exerciseName,
+      issue: 'Exercise not analyzed',
+      correction:
+          'Live form checks are not available for this exercise yet. Use the exercise guide and form tips.',
+      severity: 'info',
+    );
   }
 
   static FormCorrection _evaluateSquat(

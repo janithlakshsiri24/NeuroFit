@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/vision_coach_provider.dart';
 import '../services/mediapipe_service.dart';
+import '../services/workout_catalog_service.dart';
 import '../training/training_store.dart';
 import '../theme/neurofit_theme.dart';
 import 'workout/youtube_tutorial_player.dart';
@@ -29,8 +30,36 @@ class VisionCoachHud extends StatefulWidget {
 
 class _VisionCoachHudState extends State<VisionCoachHud> {
   VisionCoachProvider? _provider;
-  static const _supported = ['Squat', 'Push-up', 'Plank', 'Lunge'];
   late String _exerciseName;
+
+  List<String> get _exerciseOptions {
+    final names = <String>{
+      for (final category in WorkoutCatalogService.categories)
+        for (final plan in category.plans)
+          for (final exercise in plan.exercises)
+            exercise.name.trim(),
+    };
+    // These are also offered by the adaptive/home plans and the current rule
+    // engine understands their movement families.
+    names.addAll(const [
+      'Squat',
+      'Push-up',
+      'Plank',
+      'Lunge',
+      'Bodyweight Squats',
+      'Forward Lunges',
+      'Mountain Climbers',
+    ]);
+    return names.where((name) => name.isNotEmpty).toList()..sort();
+  }
+
+  bool get _hasLiveAnalysis {
+    final name = _exerciseName.toLowerCase();
+    return name.contains('squat') ||
+        name.contains('push') ||
+        name.contains('plank') ||
+        name.contains('lunge');
+  }
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -40,12 +69,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
   @override
   void initState() {
     super.initState();
-    _exerciseName = _supported.firstWhere(
-      (name) => widget.exerciseName
-          .toLowerCase()
-          .contains(name == 'Push-up' ? 'push' : name.toLowerCase()),
-      orElse: () => _supported.first,
-    );
+    _exerciseName = widget.exerciseName;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) context.read<VisionCoachProvider>().initializeCamera();
     });
@@ -133,7 +157,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                     value: _exerciseName,
                     isExpanded: true,
                     underline: const SizedBox.shrink(),
-                    items: _supported
+                    items: _exerciseOptions
                         .map((name) =>
                             DropdownMenuItem(value: name, child: Text(name)))
                         .toList(),
@@ -151,10 +175,13 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                     child: Column(children: [
                       Text(
                           coach.cameraError ??
-                              correction?.correction ??
+                          correction?.correction ??
+                              (!_hasLiveAnalysis
+                                  ? 'Live form checks are not available for this exercise yet. Use the exercise guide and form tips.'
+                                  :
                               (coach.isAnalyzing
                                   ? 'Keep your full body in frame'
-                                  : 'Position your body in frame'),
+                                  : 'Position your body in frame')),
                           maxLines: 2,
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -180,7 +207,8 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                       SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                            onPressed: !coach.isCameraReady
+                            onPressed: !coach.isCameraReady ||
+                                    (!coach.isAnalyzing && !_hasLiveAnalysis)
                                 ? null
                                 : () {
                                     if (coach.isAnalyzing) {
