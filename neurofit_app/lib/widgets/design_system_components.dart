@@ -349,9 +349,14 @@ class UiDarkStatsCard extends StatelessWidget {
                 color: NeuroFitUiTokens.accent)),
         const SizedBox(height: NeuroFitUiSpace.s2),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          UiText(progressLabel,
+          Expanded(
+            child: UiText(
+              progressLabel,
               style: UiTextStyle.caption,
-              color: NeuroFitUiTokens.inkOnDarkMuted),
+              color: NeuroFitUiTokens.inkOnDarkMuted,
+              maxLines: 2,
+            ),
+          ),
           TextButton(
               onPressed: onAction,
               child: Text(actionLabel,

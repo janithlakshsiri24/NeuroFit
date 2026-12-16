@@ -7,7 +7,7 @@ import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/neurofit_shell.dart';
 import '../screens/vision_coach_hud.dart';
 import '../screens/workout/workout_screen.dart';
-import '../screens/profile/profile_screen.dart';
+import '../screens/profile_screen.dart';
 import '../screens/profile/goals_screen.dart';
 import '../screens/profile/privacy_controls_screen.dart';
 
@@ -42,7 +42,7 @@ class AppRoutes {
         workout: (_) => const RequireAccount(child: WorkoutScreen()),
         visionCoach: (_) => const RequireAccount(child: VisionCoachHud()),
         aiCoach: (_) => const RequireAccount(child: AICoachScreen()),
-        profile: (_) => const RequireAccount(child: ProfileScreen()),
+        profile: (_) => const RequireAccount(child: NeuroFitProfileScreen()),
         goals: (_) => const RequireAccount(child: GoalsScreen()),
         training: (_) => const RequireAccount(child: TrainingScreen()),
         session: (_) => const SessionGate(),
