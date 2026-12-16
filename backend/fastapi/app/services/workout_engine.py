@@ -1,5 +1,8 @@
+import logging
 from typing import List
 from ..models.workout import Exercise, WorkoutPlan
+
+logger = logging.getLogger(__name__)
 
 class WorkoutEngine:
     EXERCISE_LIBRARY = [
@@ -68,15 +71,49 @@ class WorkoutEngine:
         },
     }
 
-    def recommend(self, readiness_score: int) -> WorkoutPlan:
+    # Proposal Appendix E: below this readiness the athlete is in critical
+    # recovery and must never be prescribed loaded or high-intensity training,
+    # whatever the band arithmetic below happens to produce. Kept as an
+    # explicit, separately tested rule so that retuning the bands cannot
+    # silently remove the safety floor.
+    CRITICAL_READINESS_THRESHOLD = 25
+
+    # (minimum, maximum) readiness each band is responsible for.
+    BAND_THRESHOLDS = {
+        "recovery": (0, 39),
+        "light": (40, 59),
+        "moderate": (60, 79),
+        "high_intensity": (80, 100),
+    }
+
+    def _band_for(self, readiness_score: int) -> str:
         if readiness_score >= 80:
-            key = "high_intensity"
-        elif readiness_score >= 60:
-            key = "moderate"
-        elif readiness_score >= 40:
-            key = "light"
-        else:
-            key = "recovery"
+            return "high_intensity"
+        if readiness_score >= 60:
+            return "moderate"
+        if readiness_score >= 40:
+            return "light"
+        return "recovery"
+
+    def _apply_safety_floor(self, key: str, readiness_score: int) -> str:
+        """Force active recovery when readiness is critically low.
+
+        This is deliberately redundant with the current bands. It is the
+        auditable expression of the safety requirement, so that the guarantee
+        survives any future change to :meth:`_band_for`.
+        """
+        if readiness_score < self.CRITICAL_READINESS_THRESHOLD and key != "recovery":
+            logger.warning(
+                "Readiness %s is below the critical threshold %s; "
+                "downgrading %s to active recovery.",
+                readiness_score, self.CRITICAL_READINESS_THRESHOLD, key,
+            )
+            return "recovery"
+        return key
+
+    def recommend(self, readiness_score: int) -> WorkoutPlan:
+        key = self._apply_safety_floor(
+            self._band_for(readiness_score), readiness_score)
 
         template = self.WORKOUT_TEMPLATES[key]
         exercises = [self._get_exercise(eid) for eid in template["exercise_ids"]]
@@ -89,8 +126,8 @@ class WorkoutEngine:
             intensity=template["intensity"],
             duration_minutes=template["duration"],
             exercises=exercises,
-            readiness_threshold_min=0 if key == "recovery" else (40 if key == "light" else (60 if key == "moderate" else 80)),
-            readiness_threshold_max=39 if key == "recovery" else (59 if key == "light" else (79 if key == "moderate" else 100)),
+            readiness_threshold_min=self.BAND_THRESHOLDS[key][0],
+            readiness_threshold_max=self.BAND_THRESHOLDS[key][1],
             tags=template["tags"],
         )
 

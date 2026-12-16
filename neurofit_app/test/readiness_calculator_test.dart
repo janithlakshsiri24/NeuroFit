@@ -22,7 +22,7 @@ void main() {
       expect(result.score, item['score'], reason: reason);
       expect(result.recoveryQuality, item['quality'], reason: reason);
       expect(result.recommendation, item['recommendation'], reason: reason);
-      expect(result.category.toLowerCase(), item['category'], reason: reason);
+      expect(result.categorySlug, item['category'], reason: reason);
       expect(result.signalsUsed, item['signalsUsed'], reason: reason);
       expect(result.signalsMissing, item['signalsMissing'], reason: reason);
     }

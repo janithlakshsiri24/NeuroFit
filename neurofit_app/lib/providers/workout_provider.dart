@@ -52,11 +52,20 @@ class WorkoutProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Proposal Appendix E: below this readiness the athlete is in critical
+  /// recovery and must never be offered loaded or high-intensity training,
+  /// whatever the bands below produce. Kept as an explicit, separately tested
+  /// rule so retuning the bands cannot silently remove the safety floor.
+  static const int criticalReadinessThreshold = 25;
+
   WorkoutPlan _buildFallbackWorkout(ReadinessScore readiness) {
     final score = readiness.score ?? 0;
-    final isHigh = score >= 80;
-    final isModerate = score >= 60;
-    final isLow = score >= 40;
+    // Deliberately redundant with the bands: it is the auditable expression of
+    // the safety requirement, mirroring WorkoutEngine._apply_safety_floor.
+    final isCritical = score < criticalReadinessThreshold;
+    final isHigh = !isCritical && score >= 80;
+    final isModerate = !isCritical && score >= 60;
+    final isLow = !isCritical && score >= 40;
 
     return WorkoutPlan(
       id: 'fallback',

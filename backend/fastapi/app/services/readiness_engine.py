@@ -105,13 +105,18 @@ class ReadinessEngine:
         return max(0.0, min(base, 100.0))
 
     def _categorize(self, score: int) -> str:
+        """Readiness bands named as in the project proposal.
+
+        Must stay identical to ReadinessScore.categorySlug in the Flutter app;
+        the recorded-case fixture cross-validates the two engines on these.
+        """
         if score >= 80:
             return "optimal"
         if score >= 60:
             return "moderate"
         if score >= 40:
-            return "low"
-        return "rest"
+            return "compromised"
+        return "critical_recovery"
 
     def _generate_recommendation(self, score: int,
                                   sleep: float | None) -> str:

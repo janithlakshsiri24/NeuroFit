@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 import '../models/biometric_data.dart';
 import '../utils/readiness_calculator.dart';
+import 'health_aggregation.dart';
 import 'api_service.dart';
 import '../models/readiness_score.dart';
 
@@ -21,84 +22,114 @@ class HealthConnectService {
     }
   }
 
+  /// The platform types the app reads, and the neutral signal each maps to.
+  ///
+  /// The proposal asks for sleep *stage* distribution, respiratory rate and
+  /// active energy alongside HRV and resting heart rate, so all of them are
+  /// requested together; Health Connect grants them individually and the
+  /// aggregation reports whichever the user withheld.
+  static const Map<HealthDataType, HealthSignal> readTypes = {
+    HealthDataType.HEART_RATE: HealthSignal.heartRate,
+    HealthDataType.RESTING_HEART_RATE: HealthSignal.restingHeartRate,
+    HealthDataType.HEART_RATE_VARIABILITY_RMSSD: HealthSignal.hrv,
+    HealthDataType.SLEEP_ASLEEP: HealthSignal.sleepAsleep,
+    HealthDataType.SLEEP_DEEP: HealthSignal.sleepDeep,
+    HealthDataType.SLEEP_REM: HealthSignal.sleepRem,
+    HealthDataType.SLEEP_LIGHT: HealthSignal.sleepLight,
+    HealthDataType.SLEEP_AWAKE: HealthSignal.sleepAwake,
+    HealthDataType.RESPIRATORY_RATE: HealthSignal.respiratoryRate,
+    HealthDataType.ACTIVE_ENERGY_BURNED: HealthSignal.activeEnergy,
+  };
+
   Future<bool> requestPermissions() async {
     if (!await isAvailable()) return false;
-    final types = <HealthDataType>[
-      HealthDataType.HEART_RATE,
-      HealthDataType.RESTING_HEART_RATE,
-      HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
-      HealthDataType.SLEEP_ASLEEP,
-    ];
+    final types = readTypes.keys.toList();
     final permissions = types.map((_) => HealthDataAccess.READ).toList();
     _authorized =
         await _health.requestAuthorization(types, permissions: permissions);
     return _authorized;
   }
 
+  /// Translate platform points into the neutral samples the aggregation takes.
+  static List<HealthSample> samplesFrom(Iterable<HealthDataPoint> points) {
+    final samples = <HealthSample>[];
+    for (final point in points) {
+      final signal = readTypes[point.type];
+      if (signal == null) continue;
+      final value = point.value;
+      samples.add(HealthSample(
+        signal: signal,
+        value: value is NumericHealthValue
+            ? value.numericValue.toDouble()
+            : null,
+        from: point.dateFrom,
+        to: point.dateTo,
+      ));
+    }
+    return samples;
+  }
+
   Future<List<BiometricData>> fetchBiometricData({
     required DateTime startDate,
     required DateTime endDate,
   }) async {
-    if (!_authorized && !await requestPermissions()) return const [];
-    final points = await _health.getHealthDataFromTypes(
-      types: [
-        HealthDataType.HEART_RATE,
-        HealthDataType.RESTING_HEART_RATE,
-        HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
-        HealthDataType.SLEEP_ASLEEP,
-      ],
-      startTime: startDate,
-      endTime: endDate,
+    final aggregate = await fetchAggregate(
+      startDate: startDate,
+      endDate: endDate,
     );
-    final cleaned = _health.removeDuplicates(points);
-    double? hrv;
-    double? heartRate;
-    var heartRateCount = 0;
-    double? restingHeartRate;
-    var restingHeartRateCount = 0;
-    int sleepMinutes = 0;
-    DateTime latest = endDate;
-    for (final point in cleaned) {
-      final value = point.value;
-      final number =
-          value is NumericHealthValue ? value.numericValue.toDouble() : null;
-      if (point.type == HealthDataType.HEART_RATE_VARIABILITY_RMSSD &&
-          number != null) hrv = number;
-      if (point.type == HealthDataType.HEART_RATE && number != null) {
-        heartRate = (heartRate ?? 0) + number;
-        heartRateCount++;
-      }
-      if (point.type == HealthDataType.RESTING_HEART_RATE && number != null) {
-        restingHeartRate = (restingHeartRate ?? 0) + number;
-        restingHeartRateCount++;
-      }
-      if (point.type == HealthDataType.SLEEP_ASLEEP &&
-          point.dateTo.isAfter(point.dateFrom)) {
-        sleepMinutes += point.dateTo.difference(point.dateFrom).inMinutes;
-      }
-      if (point.dateTo.isAfter(latest) || latest == endDate)
-        latest = point.dateTo;
-    }
-    if (heartRateCount > 0) heartRate = heartRate! / heartRateCount;
-    if (restingHeartRateCount > 0) {
-      restingHeartRate = restingHeartRate! / restingHeartRateCount;
-    }
-    if (hrv == null &&
-        heartRate == null &&
-        restingHeartRate == null &&
-        sleepMinutes == 0) {
-      return const [];
-    }
+    if (aggregate == null || aggregate.isEmpty) return const [];
     return [
       BiometricData(
-        timestamp: latest,
-        hrv: hrv,
-        heartRate: heartRate,
-        restingHeartRate: restingHeartRate,
-        sleepMinutes: sleepMinutes,
+        timestamp: aggregate.timestamp,
+        hrv: aggregate.hrv,
+        heartRate: aggregate.heartRate,
+        restingHeartRate: aggregate.restingHeartRate,
+        sleepMinutes: aggregate.sleepMinutes,
+        respiratoryRate: aggregate.respiratoryRate?.round(),
+        caloriesBurned: aggregate.activeEnergyKcal,
         stressScore: null,
       ),
     ];
+  }
+
+  /// Read a window and reduce it, keeping the stage and trend detail that
+  /// [BiometricData] has no fields for.
+  Future<BiometricAggregate?> fetchAggregate({
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    if (!_authorized && !await requestPermissions()) return null;
+    final points = await _health.getHealthDataFromTypes(
+      types: readTypes.keys.toList(),
+      startTime: startDate,
+      endTime: endDate,
+    );
+    return aggregateHealthSamples(
+      samplesFrom(_health.removeDuplicates(points)),
+      fallbackTimestamp: endDate,
+    );
+  }
+
+  /// Seven-day HRV trend and resting-heart-rate deviation from baseline.
+  Future<RecoveryTrends?> fetchRecoveryTrends({
+    DateTime? now,
+    int windowDays = 7,
+  }) async {
+    if (!_authorized && !await requestPermissions()) return null;
+    final end = now ?? DateTime.now();
+    final points = await _health.getHealthDataFromTypes(
+      types: const [
+        HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+        HealthDataType.RESTING_HEART_RATE,
+      ],
+      startTime: end.subtract(Duration(days: windowDays)),
+      endTime: end,
+    );
+    return computeRecoveryTrends(
+      samples: samplesFrom(_health.removeDuplicates(points)),
+      now: end,
+      windowDays: windowDays,
+    );
   }
 
   Future<ReadinessScore?> calculateReadinessScore() async {

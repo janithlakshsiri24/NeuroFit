@@ -291,12 +291,43 @@ Ran 67 tests in 0.706s                # unchanged by this phase
 OK
 ```
 
+### Phase 3 — Proposal conformance — VERIFIED
+
+Raised by reading the supplied `Proposal.pdf` and `Interim Report_E248337.pdf`.
+These are requirement failures rather than defects: the code worked, but not to
+the specification the project agreed to.
+
+| ID | Change | Status |
+|---|---|---|
+| CONF-1 | **Critical-readiness safety floor.** Appendix E requires that a critically low readiness is never answered with loaded or high-intensity training. The delivered engine satisfied this only incidentally, because its lowest band happened to start at 39; nothing stated or tested the rule, so retuning the bands would have removed the guarantee silently. `WorkoutEngine.CRITICAL_READINESS_THRESHOLD` (25) and `_apply_safety_floor` now express it explicitly, with `WorkoutProvider.criticalReadinessThreshold` mirroring it in the client. The nested threshold conditionals were replaced by `BAND_THRESHOLDS`. | VERIFIED |
+| CONF-2 | **Proposal readiness categories.** The engines named the lower two bands `low` and `rest`; the proposal names four categories `Optimal, Moderate, Compromised, Critical Recovery`. Both engines now emit `optimal / moderate / compromised / critical_recovery`, the Flutter model exposes `category` (display label) and `categorySlug` (machine form), and the 4,860-case recorded fixture compares the slug, so it now cross-validates the two engines on an identical vocabulary rather than on a lowercased label. | VERIFIED |
+| CONF-3 | **Biometric signal coverage.** The app read 3 of the signals the proposal specifies. Sleep stages (deep, REM, light, awake), respiratory rate and active energy are now requested and read, with `READ_RESPIRATORY_RATE` and `READ_ACTIVE_CALORIES_BURNED` added to the manifest (`READ_SLEEP` already covers stages). The derived seven-day HRV trend and resting-heart-rate deviation the proposal's formula expects are computed by `computeRecoveryTrends`. Absent signals are reported in `signalsMissing`, never defaulted. | VERIFIED |
+| CONF-4 | **HRV was not the latest reading.** `fetchBiometricData` took whichever HRV point was iterated last, which is not the most recent one. Aggregation now selects by timestamp. | VERIFIED |
+
+**Design note.** The aggregation was extracted from `HealthConnectService` into `lib/services/health_aggregation.dart`, operating on a neutral `HealthSample` rather than the platform's `HealthDataPoint`. The logic needs no device, no Health Connect and no permission grant, so moving it made the whole of it testable on the desktop test VM — which is the only place this project can currently run tests at all. The service keeps the platform call and the mapping.
+
+**Deliberately deferred, and stated rather than hidden.** The additional signals are read, aggregated and exposed through `fetchAggregate` and `fetchRecoveryTrends`, but they do **not** yet feed the readiness score. Changing the formula means changing both engines in step and regenerating the 4,860-case fixture that cross-validates them, which is a larger change than this phase; the acceptance criterion agreed for this phase was a read path, a test, and absent signals reported rather than defaulted. Until that follow-on work is done the extra signals are collected and surfaced but not scored, and no claim should be made that the proposal's full readiness formula is implemented.
+
+One defect in this phase's own test was found and corrected rather than accommodated: a test asserted that an unknown readiness yields an Active Recovery plan. It does not — `fetchDailyWorkout` returns no plan at all when the score is null, which is the safer behaviour, since it declines to prescribe anything rather than guessing an intensity. The test was corrected to assert the real contract.
+
+```
+$ python -m unittest discover -s tests
+Ran 76 tests in 0.670s                 # 67 before, 9 added by this phase
+OK
+
+$ flutter test
+00:16 +103: All tests passed!           # 85 before, 18 added by this phase
+
+$ flutter analyze
+72 issues found.                        # 0 errors, 0 warnings; 2 fewer than phase 2
+```
+
 | Phase | Status |
 |---|---|
 | 0 Baseline | VERIFIED |
 | 1 Critical stability and security | VERIFIED |
 | 2 One training history | VERIFIED |
-| 3 Proposal conformance (safety rule, categories, signals) | NOT STARTED |
+| 3 Proposal conformance (safety rule, categories, signals) | VERIFIED |
 | 4 API, integration and infrastructure | NOT STARTED |
 | 4 Frontend features and workflow bugs | NOT STARTED |
 | 5 Auth, privacy and compliance | NOT STARTED |

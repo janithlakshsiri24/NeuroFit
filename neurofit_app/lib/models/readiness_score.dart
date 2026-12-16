@@ -25,12 +25,25 @@ class ReadinessScore {
     this.signalsMissing = const [],
   });
 
+  /// Display label for the readiness band, named as in the project proposal
+  /// (Optimal, Moderate, Compromised, Critical Recovery).
   String get category {
     if (score == null) return 'Unavailable';
     if (score! >= 80) return 'Optimal';
     if (score! >= 60) return 'Moderate';
-    if (score! >= 40) return 'Low';
-    return 'Rest';
+    if (score! >= 40) return 'Compromised';
+    return 'Critical Recovery';
+  }
+
+  /// Machine-readable form of [category]. Must stay identical to the backend
+  /// `ReadinessEngine._categorize`, which is what the recorded-case fixture
+  /// cross-validates the two engines against.
+  String get categorySlug {
+    if (score == null) return 'unavailable';
+    if (score! >= 80) return 'optimal';
+    if (score! >= 60) return 'moderate';
+    if (score! >= 40) return 'compromised';
+    return 'critical_recovery';
   }
 
   Map<String, dynamic> toJson() => {
