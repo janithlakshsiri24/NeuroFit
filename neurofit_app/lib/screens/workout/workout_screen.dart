@@ -19,7 +19,10 @@ import 'guidance_video_screen.dart';
 /// routines and sessions. It deliberately does not use the small backend demo
 /// exercise list as the catalog.
 class WorkoutScreen extends StatefulWidget {
-  const WorkoutScreen({super.key});
+  const WorkoutScreen({super.key, this.showNavigationBar = true});
+
+  /// Set false when the shared navigation shell owns the bottom bar.
+  final bool showNavigationBar;
 
   @override
   State<WorkoutScreen> createState() => _WorkoutScreenState();
@@ -89,12 +92,14 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                             context, profile, store, workout, filterLabels),
           ),
         ),
-        bottomNavigationBar: UiFloatingTabBar(
-          selected: 'Workouts',
-          onSelect: (tab) => _navigateTab(context, tab),
-          onVisionCoach: () =>
-              Navigator.pushNamed(context, AppRoutes.visionCoach),
-        ),
+        bottomNavigationBar: widget.showNavigationBar
+            ? UiFloatingTabBar(
+                selected: 'Workouts',
+                onSelect: (tab) => _navigateTab(context, tab),
+                onVisionCoach: () =>
+                    Navigator.pushNamed(context, AppRoutes.visionCoach),
+              )
+            : null,
       ),
     );
   }
@@ -116,7 +121,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
     );
 
     return UiScreen(
-      bottomInset: NeuroFitUiSpace.navContentInset,
+      bottomInset: widget.showNavigationBar
+          ? NeuroFitUiSpace.navContentInset
+          : NeuroFitUiSpace.s4,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -506,7 +513,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
         Navigator.pushNamed(context, AppRoutes.home, arguments: 0);
         break;
       case 'Activity':
-        Navigator.pushNamed(context, AppRoutes.home, arguments: 3);
+        Navigator.pushNamed(context, AppRoutes.home, arguments: 2);
         break;
       case 'Profile':
         Navigator.pushNamed(context, AppRoutes.profile);

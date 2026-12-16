@@ -12,7 +12,10 @@ import '../widgets/design_system_components.dart';
 /// Profile UI for the Phase 3 redesign. All activity counts come from the
 /// signed-in account's canonical local TrainingStore entities.
 class NeuroFitProfileScreen extends StatefulWidget {
-  const NeuroFitProfileScreen({super.key});
+  const NeuroFitProfileScreen({super.key, this.showNavigationBar = true});
+
+  /// Set false when the shared navigation shell owns the bottom bar.
+  final bool showNavigationBar;
 
   @override
   State<NeuroFitProfileScreen> createState() => _NeuroFitProfileScreenState();
@@ -95,12 +98,14 @@ class _NeuroFitProfileScreenState extends State<NeuroFitProfileScreen> {
             child: _content(context, auth, health, store, user),
           ),
         ),
-        bottomNavigationBar: UiFloatingTabBar(
-          selected: 'Profile',
-          onSelect: (tab) => _navigateTab(context, tab),
-          onVisionCoach: () =>
-              Navigator.pushNamed(context, AppRoutes.visionCoach),
-        ),
+        bottomNavigationBar: widget.showNavigationBar
+            ? UiFloatingTabBar(
+                selected: 'Profile',
+                onSelect: (tab) => _navigateTab(context, tab),
+                onVisionCoach: () =>
+                    Navigator.pushNamed(context, AppRoutes.visionCoach),
+              )
+            : null,
       ),
     );
   }
@@ -358,9 +363,13 @@ class _NeuroFitProfileScreenState extends State<NeuroFitProfileScreen> {
     final route = switch (tab) {
       'Home' => AppRoutes.home,
       'Workouts' => AppRoutes.workout,
-      'Activity' => AppRoutes.training,
+      'Activity' => AppRoutes.home,
       _ => AppRoutes.profile,
     };
-    if (route != AppRoutes.profile) Navigator.pushNamed(context, route);
+    if (route == AppRoutes.home && tab == 'Activity') {
+      Navigator.pushNamed(context, route, arguments: 2);
+    } else if (route != AppRoutes.profile) {
+      Navigator.pushNamed(context, route);
+    }
   }
 }

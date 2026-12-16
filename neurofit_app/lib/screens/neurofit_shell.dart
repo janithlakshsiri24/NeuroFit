@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../config/routes.dart';
-import '../providers/vision_coach_provider.dart';
 import '../widgets/design_system_components.dart';
 import 'progress_screen.dart';
+import 'profile_screen.dart';
 import 'readiness_hub_screen.dart';
-import 'vision_coach_hud.dart';
+import 'workout/workout_screen.dart';
 import 'workout_logger_screen.dart';
 
+/// Persistent shell for the four main destinations. The center navigation
+/// action opens the full-screen Vision Coach route without adding a second bar.
 class NeuroFitShell extends StatefulWidget {
   const NeuroFitShell({super.key, this.initialTab = 0});
   final int initialTab;
@@ -18,69 +19,57 @@ class NeuroFitShell extends StatefulWidget {
 }
 
 class _NeuroFitShellState extends State<NeuroFitShell> {
-  late int _selected = widget.initialTab;
+  late int _selected = widget.initialTab.clamp(0, 3).toInt();
   final Set<int> _visited = {0};
 
   @override
   void initState() {
     super.initState();
-    _visited.add(widget.initialTab);
+    _visited.add(_selected);
   }
 
   @override
   Widget build(BuildContext context) {
     final screens = [
       ReadinessHubScreen(
-        onStartWorkout: () => _select(2),
+        onStartWorkout: () => Navigator.push<void>(
+          context,
+          MaterialPageRoute(builder: (_) => const WorkoutLoggerScreen()),
+        ),
         showNavigationBar: false,
       ),
       _visited.contains(1)
-          ? const VisionCoachHud(bottomOverlayPadding: 100)
+          ? const WorkoutScreen(showNavigationBar: false)
           : const SizedBox.shrink(),
-      _visited.contains(2)
-          ? const WorkoutLoggerScreen()
+      _visited.contains(2) ? const ProgressScreen() : const SizedBox.shrink(),
+      _visited.contains(3)
+          ? const NeuroFitProfileScreen(showNavigationBar: false)
           : const SizedBox.shrink(),
-      _visited.contains(3) ? const ProgressScreen() : const SizedBox.shrink(),
     ];
 
     return Scaffold(
       body: IndexedStack(index: _selected, children: screens),
       bottomNavigationBar: UiFloatingTabBar(
-        selected: switch (_selected) {
-          2 => 'Workouts',
-          3 => 'Activity',
-          _ => 'Home',
-        },
-        onSelect: _selectNavigationTab,
+        selected: const ['Home', 'Workouts', 'Activity', 'Profile'][_selected],
+        onSelect: _selectDestination,
         onVisionCoach: () =>
             Navigator.pushNamed(context, AppRoutes.visionCoach),
       ),
     );
   }
 
-  void _selectNavigationTab(String tab) {
-    switch (tab) {
-      case 'Home':
-        _select(0);
-        break;
-      case 'Workouts':
-        Navigator.pushNamed(context, AppRoutes.workout);
-        break;
-      case 'Activity':
-        _select(3);
-        break;
-      case 'Profile':
-        Navigator.pushNamed(context, AppRoutes.profile);
-        break;
-    }
+  void _selectDestination(String tab) {
+    final index = switch (tab) {
+      'Home' => 0,
+      'Workouts' => 1,
+      'Activity' => 2,
+      'Profile' => 3,
+      _ => _selected,
+    };
+    if (index == _selected) return;
+    setState(() {
+      _visited.add(index);
+      _selected = index;
+    });
   }
-
-  void _select(int index) => setState(() {
-        if (_selected == 1 && index != 1) {
-          final coach = context.read<VisionCoachProvider>();
-          if (coach.isAnalyzing) coach.stopAnalysis();
-        }
-        _visited.add(index);
-        _selected = index;
-      });
 }

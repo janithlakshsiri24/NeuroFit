@@ -30,6 +30,7 @@ class VisionCoachHud extends StatefulWidget {
 class _VisionCoachHudState extends State<VisionCoachHud> {
   VisionCoachProvider? _provider;
   late String _exerciseName;
+  bool _cameraInitializing = true;
 
   List<String> get _exerciseOptions {
     final names = ExerciseFormRuleRegistry.rulesByName.values
@@ -43,9 +44,10 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: NeuroFitTokens.elevated,
+      backgroundColor: NeuroFitVisionHudTokens.surfaceElevated,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius:
+            BorderRadius.vertical(top: Radius.circular(NeuroFitUiRadius.lg)),
       ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
@@ -64,19 +66,20 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                   children: [
                     const Text('Choose an exercise',
                         style: TextStyle(
-                            color: NeuroFitTokens.textPrimary,
+                            color: NeuroFitVisionHudTokens.text,
                             fontSize: 18,
                             fontWeight: FontWeight.w700)),
                     const SizedBox(height: 12),
                     TextField(
                       autofocus: true,
                       onChanged: (value) => setSheetState(() => query = value),
-                      style: const TextStyle(color: NeuroFitTokens.textPrimary),
+                      style:
+                          const TextStyle(color: NeuroFitVisionHudTokens.text),
                       decoration: InputDecoration(
                         hintText: 'Search all workout exercises',
                         prefixIcon: const Icon(Icons.search),
                         filled: true,
-                        fillColor: NeuroFitTokens.card,
+                        fillColor: NeuroFitVisionHudTokens.surfaceElevated,
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(14)),
                       ),
@@ -87,7 +90,8 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                           ? const Center(
                               child: Text('No matching exercise',
                                   style: TextStyle(
-                                      color: NeuroFitTokens.textSecondary)))
+                                      color:
+                                          NeuroFitVisionHudTokens.textMuted)))
                           : ListView.builder(
                               itemCount: matches.length,
                               itemBuilder: (context, index) {
@@ -96,31 +100,32 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                     ExerciseFormRuleRegistry.forName(name);
                                 final tier = switch (rule?.supportTier) {
                                   AnalysisSupportTier.fullLiveForm =>
-                                    'AI live form',
+                                    'AI Live Form',
                                   AnalysisSupportTier.tempoRepOnly =>
-                                    'Rep and tempo only',
+                                    'Rep & Tempo',
                                   AnalysisSupportTier.guidanceOnly ||
                                   null =>
-                                    'Guidance only',
+                                    'Guidance Mode',
                                 };
                                 final view =
                                     switch (rule?.requiredCameraAngle) {
-                                  RequiredCameraAngle.front => 'Front view',
-                                  RequiredCameraAngle.side => 'Side view',
-                                  RequiredCameraAngle.any || null => 'Any view',
+                                  RequiredCameraAngle.front => 'Front View',
+                                  RequiredCameraAngle.side => 'Side View',
+                                  RequiredCameraAngle.any || null => 'Any View',
                                 };
                                 return ListTile(
                                   contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 2),
                                   title: Text(name,
                                       style: const TextStyle(
-                                          color: NeuroFitTokens.textPrimary)),
+                                          color: NeuroFitVisionHudTokens.text)),
                                   subtitle: Text('$tier • $view',
                                       style: const TextStyle(
-                                          color: NeuroFitTokens.textSecondary)),
+                                          color: NeuroFitVisionHudTokens
+                                              .textMuted)),
                                   trailing: name == _exerciseName
                                       ? const Icon(Icons.check,
-                                          color: NeuroFitTokens.cyan)
+                                          color: NeuroFitVisionHudTokens.accent)
                                       : null,
                                   onTap: () => Navigator.pop(context, name),
                                 );
@@ -162,9 +167,19 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
     _exerciseName = widget.exerciseName;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<VisionCoachProvider>().initializeCamera();
+      _initializeCamera();
       _loadReferenceExercises();
     });
+  }
+
+  Future<void> _initializeCamera() async {
+    if (!mounted) return;
+    setState(() => _cameraInitializing = true);
+    try {
+      await context.read<VisionCoachProvider>().initializeCamera();
+    } finally {
+      if (mounted) setState(() => _cameraInitializing = false);
+    }
   }
 
   Future<void> _loadReferenceExercises() async {
@@ -228,30 +243,53 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                         ? 'Keep your full body in frame'
                         : 'Position your body in frame'));
     final tierLabel = switch (rule?.supportTier) {
-      AnalysisSupportTier.fullLiveForm => 'AI LIVE FORM',
-      AnalysisSupportTier.tempoRepOnly => 'REP & TEMPO',
-      AnalysisSupportTier.guidanceOnly || null => 'GUIDANCE MODE',
+      AnalysisSupportTier.fullLiveForm => 'AI Live Form',
+      AnalysisSupportTier.tempoRepOnly => 'Rep & Tempo',
+      AnalysisSupportTier.guidanceOnly || null => 'Guidance Mode',
     };
     final viewLabel = switch (rule?.requiredCameraAngle) {
-      RequiredCameraAngle.front => 'FRONT VIEW',
-      RequiredCameraAngle.side => 'SIDE VIEW',
-      RequiredCameraAngle.any || null => 'ANY VIEW',
+      RequiredCameraAngle.front => 'Front View',
+      RequiredCameraAngle.side => 'Side View',
+      RequiredCameraAngle.any || null => 'Any View',
     };
     return Scaffold(
-      backgroundColor: NeuroFitTokens.canvas,
+      backgroundColor: NeuroFitVisionHudTokens.canvas,
       body: Stack(fit: StackFit.expand, children: [
         if (controller?.value.isInitialized == true)
           CameraPreview(controller!)
         else
-          Center(
-              child: Text(coach.cameraError ?? 'Preparing camera…',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: NeuroFitTokens.textSecondary))),
+          ColoredBox(
+            color: NeuroFitVisionHudTokens.canvas,
+            child: Center(
+              child: _cameraInitializing
+                  ? const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(
+                            color: NeuroFitVisionHudTokens.accent),
+                        SizedBox(height: NeuroFitUiSpace.s3),
+                        Text('Preparing camera…',
+                            style: TextStyle(
+                                color: NeuroFitVisionHudTokens.textMuted)),
+                      ],
+                    )
+                  : Text(
+                      coach.isAnalyzing
+                          ? 'Camera preview unavailable'
+                          : 'Camera ready when you are',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: NeuroFitVisionHudTokens.textMuted),
+                    ),
+            ),
+          ),
         if (coach.isAnalyzing && coach.poseLandmarks.isNotEmpty)
           IgnorePointer(
               child: CustomPaint(
                   painter: PoseSkeletonPainter(coach.poseLandmarks,
-                      color: alert ? NeuroFitTokens.alert : NeuroFitTokens.cyan,
+                      color: alert
+                          ? NeuroFitVisionHudTokens.alert
+                          : NeuroFitVisionHudTokens.accent,
                       mirror: coach.mirrorPreview))),
         SafeArea(
             child: Padding(
@@ -265,7 +303,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                   constraints:
                       const BoxConstraints(minWidth: 48, minHeight: 48),
                   icon: const Icon(Icons.arrow_back,
-                      color: NeuroFitTokens.textPrimary)),
+                      color: NeuroFitVisionHudTokens.text)),
               Expanded(
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -274,11 +312,13 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                         style: TextStyle(
                             fontSize: 10,
                             letterSpacing: 1.2,
-                            color: NeuroFitTokens.cyan)),
+                            color: NeuroFitVisionHudTokens.accent)),
                     Text(_exerciseName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                        style: const TextStyle(
+                            color: NeuroFitVisionHudTokens.text,
+                            fontWeight: FontWeight.w700)),
                   ])),
               Text(
                   _isHoldExercise &&
@@ -290,6 +330,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                   style: const TextStyle(
                       fontSize: 24,
                       fontWeight: FontWeight.w500,
+                      color: NeuroFitVisionHudTokens.accent,
                       fontFeatures: [FontFeature.tabularFigures()])),
               const SizedBox(width: 12),
             ])),
@@ -314,6 +355,12 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: _openExercisePicker,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: NeuroFitVisionHudTokens.accent,
+                        minimumSize: const Size.fromHeight(48),
+                        side: const BorderSide(
+                            color: NeuroFitVisionHudTokens.border),
+                      ),
                       icon: const Icon(Icons.search),
                       label: Text(_exerciseName,
                           maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -334,8 +381,23 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: alert
-                                  ? NeuroFitTokens.alert
-                                  : NeuroFitTokens.textPrimary)),
+                                  ? NeuroFitVisionHudTokens.alert
+                                  : NeuroFitVisionHudTokens.accent)),
+                      if (coach.cameraError != null) ...[
+                        const SizedBox(height: NeuroFitUiSpace.s2),
+                        TextButton.icon(
+                          onPressed:
+                              _cameraInitializing ? null : _initializeCamera,
+                          style: TextButton.styleFrom(
+                            foregroundColor: NeuroFitVisionHudTokens.accent,
+                            minimumSize: const Size(48, 48),
+                          ),
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text(_cameraInitializing
+                              ? 'Retrying camera…'
+                              : 'Retry camera'),
+                        ),
+                      ],
                       if (rule?.supportTier ==
                               AnalysisSupportTier.guidanceOnly &&
                           rule!.guidanceTips.isNotEmpty) ...[
@@ -349,7 +411,7 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                     fontSize: 12,
-                                    color: NeuroFitTokens.textSecondary)),
+                                    color: NeuroFitVisionHudTokens.textMuted)),
                           ),
                       ],
                       const SizedBox(height: 12),
@@ -364,6 +426,10 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                           coach.currentTutorial!['videoId']!,
                                       title: coach.currentTutorial!['title'] ??
                                           'Form tutorial'))),
+                          style: TextButton.styleFrom(
+                            foregroundColor: NeuroFitVisionHudTokens.accent,
+                            minimumSize: const Size(48, 48),
+                          ),
                           icon: const Icon(Icons.play_circle_outline),
                           label: const Text('Watch form tutorial'),
                         ),
@@ -376,6 +442,10 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                   coach.tutorialExerciseName == _exerciseName
                               ? null
                               : () => coach.loadExerciseTutorial(_exerciseName),
+                          style: TextButton.styleFrom(
+                            foregroundColor: NeuroFitVisionHudTokens.accent,
+                            minimumSize: const Size(48, 48),
+                          ),
                           icon: Icon(coach.isTutorialLoading &&
                                   coach.tutorialExerciseName == _exerciseName
                               ? Icons.hourglass_top
@@ -391,7 +461,8 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                       SizedBox(
                           width: double.infinity,
                           child: FilledButton(
-                            onPressed: !coach.isCameraReady ||
+                            onPressed: coach.cameraError != null ||
+                                    !coach.isCameraReady ||
                                     (!coach.isAnalyzing && !_hasLiveAnalysis)
                                 ? null
                                 : () {
@@ -402,9 +473,17 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                                           exerciseName: _exerciseName);
                                     }
                                   },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: NeuroFitVisionHudTokens.accent,
+                              foregroundColor: NeuroFitVisionHudTokens.text,
+                              minimumSize: const Size.fromHeight(52),
+                            ),
                             child: Text(coach.isAnalyzing
                                 ? 'Stop form check'
-                                : 'Start form check'),
+                                : rule?.supportTier ==
+                                        AnalysisSupportTier.guidanceOnly
+                                    ? 'Camera guidance unavailable'
+                                    : 'Start form check'),
                           )),
                     ]))),
           ]),
@@ -419,15 +498,14 @@ class _HudPill extends StatelessWidget {
   final Widget child;
   @override
   Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(NeuroFitUiRadius.lg),
         child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
             child: Container(
                 decoration: BoxDecoration(
-                  color: NeuroFitTokens.card.withValues(alpha: .85),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: NeuroFitTokens.borderTop.withValues(alpha: .8)),
+                  color: NeuroFitVisionHudTokens.surface,
+                  borderRadius: BorderRadius.circular(NeuroFitUiRadius.lg),
+                  border: Border.all(color: NeuroFitVisionHudTokens.border),
                 ),
                 child: child)),
       );
@@ -440,8 +518,8 @@ class _CapabilityBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DecoratedBox(
         decoration: BoxDecoration(
-          color: NeuroFitTokens.card,
-          border: Border.all(color: NeuroFitTokens.borderTop),
+          color: NeuroFitVisionHudTokens.surfaceElevated,
+          border: Border.all(color: NeuroFitVisionHudTokens.border),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Padding(
@@ -450,7 +528,7 @@ class _CapabilityBadge extends StatelessWidget {
               style: const TextStyle(
                   fontSize: 9,
                   letterSpacing: 0.8,
-                  color: NeuroFitTokens.textSecondary)),
+                  color: NeuroFitVisionHudTokens.textMuted)),
         ),
       );
 }

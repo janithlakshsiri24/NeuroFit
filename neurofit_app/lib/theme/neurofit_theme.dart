@@ -138,11 +138,12 @@ abstract final class NeuroFitUiElevation {
 
 /// Camera HUD colors stay dark even while non-camera screens migrate to light.
 abstract final class NeuroFitVisionHudTokens {
-  static const canvas = Color(0xE6111720);
-  static const surface = Color(0xD9111720);
-  static const surfaceElevated = Color(0xF21C2634);
+  static const canvas = Color(0xFF080808);
+  static const surface = Color(0xD9111111);
+  static const surfaceElevated = Color(0xF2111111);
+  static const border = Color(0x668E9BAE);
   static const text = Color(0xFFFFFFFF);
-  static const textMuted = Color(0xFFD0D7E2);
+  static const textMuted = Color(0xFFB5B5B5);
   static const accent = Color(0xFFE8701A);
   static const alert = Color(0xFFD93025);
 }
