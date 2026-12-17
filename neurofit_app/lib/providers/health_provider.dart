@@ -5,6 +5,29 @@ import '../models/biometric_data.dart';
 import '../models/readiness_score.dart';
 import '../services/health_connect_service.dart';
 import '../training/training_store.dart';
+import '../utils/readiness_calculator.dart';
+
+enum WearableDemoPreset {
+  fitbitProfile('Fitbit Profile',
+      hrv: 64, restingHr: 62, sleepHours: 7.4, activeCalories: 320),
+  garminRecovery('Garmin Recovery',
+      hrv: 42, restingHr: 72, sleepHours: 5.8, activeCalories: 760),
+  wearOsHighStrain('Wear OS High Strain',
+      hrv: 28, restingHr: 82, sleepHours: 4.7, activeCalories: 1180);
+
+  const WearableDemoPreset(
+    this.label, {
+    required this.hrv,
+    required this.restingHr,
+    required this.sleepHours,
+    required this.activeCalories,
+  });
+  final String label;
+  final double hrv;
+  final int restingHr;
+  final double sleepHours;
+  final double activeCalories;
+}
 
 class HealthProvider extends ChangeNotifier {
   HealthProvider(
@@ -30,6 +53,8 @@ class HealthProvider extends ChangeNotifier {
   bool _syncEnabled = true;
   bool _healthDataConsent = false;
   String? _activeUserId;
+  WearableDemoPreset? _demoPreset;
+  bool _simulatedReadiness = false;
 
   ReadinessScore? get readinessScore => _readinessScore;
   List<BiometricData> get biometricHistory => _biometricHistory;
@@ -43,6 +68,39 @@ class HealthProvider extends ChangeNotifier {
       _grantedHealthPermissions < _healthService.requestedPermissionCount;
   bool get syncEnabled => _syncEnabled && _healthDataConsent;
   bool get hasHealthDataConsent => _healthDataConsent;
+  WearableDemoPreset? get demoPreset => _demoPreset;
+  bool get isSimulatedReadiness => _simulatedReadiness;
+  String? get readinessSourceLabel {
+    if (_simulatedReadiness && _demoPreset != null) {
+      return 'Simulated Demo Data · ${_demoPreset!.label}';
+    }
+    if (!_isConnected ||
+        _healthService.sourceBrands.isEmpty ||
+        _readinessScore?.score == null) {
+      return null;
+    }
+    return 'Synced via Health Connect · ${_healthService.sourceBrands.join(', ')}';
+  }
+
+  void selectDemoPreset(WearableDemoPreset? preset) {
+    _demoPreset = preset;
+    _simulatedReadiness = preset != null;
+    if (preset == null) {
+      _readinessScore = null;
+      notifyListeners();
+      return;
+    }
+    final now = DateTime.now();
+    _readinessScore = calculateLocalReadiness(
+      hrv: preset.hrv,
+      restingHr: preset.restingHr,
+      sleepHours: preset.sleepHours,
+      stress: null,
+      activeCalories: preset.activeCalories,
+      date: now,
+    );
+    notifyListeners();
+  }
 
   Future<List<ReadinessScore>> loadReadinessHistory() async {
     final userId = TrainingStore.accountIdFor(_activeUserId ?? _currentUid);
@@ -163,6 +221,7 @@ class HealthProvider extends ChangeNotifier {
   }
 
   Future<void> refreshReadinessScore() async {
+    if (_simulatedReadiness) return;
     if (!_healthDataConsent) {
       _readinessScore = null;
       notifyListeners();
@@ -172,6 +231,7 @@ class HealthProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _readinessScore = await _healthService.calculateReadinessScore();
+      _simulatedReadiness = false;
       _grantedHealthPermissions = _healthService.grantedPermissionCount;
       _isConnected = _healthService.hasAnyPermission;
       if (_readinessScore?.score != null) {

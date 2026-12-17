@@ -14,6 +14,29 @@ class HealthConnectService {
   final Health _health;
   final ApiService _api = ApiService();
   Set<HealthDataType> _grantedTypes = {};
+  Set<String> _lastSourceBrands = {};
+
+  List<String> get sourceBrands => _lastSourceBrands.toList()..sort();
+
+  /// Health Connect attributes records to the app that wrote them. This is
+  /// source-app attribution; it does not prove which physical wearable made
+  /// the measurement.
+  static String mapSourceBrand(String sourceId, String sourceName) {
+    final source = '$sourceId $sourceName'.toLowerCase();
+    if (source.contains('fitbit')) return 'Fitbit';
+    if (source.contains('garmin')) return 'Garmin';
+    if (source.contains('samsung') || source.contains('shealth')) {
+      return 'Samsung Health';
+    }
+    if (source.contains('wear os') || source.contains('wearos')) {
+      return 'Wear OS';
+    }
+    if (source.contains('google.android.apps.fitness') ||
+        source.contains('google fit')) {
+      return 'Google Fit';
+    }
+    return 'Health Connect';
+  }
 
   int get grantedPermissionCount => _grantedTypes.length;
   int get requestedPermissionCount => readTypes.length;
@@ -174,12 +197,19 @@ class HealthConnectService {
     required DateTime startDate,
     required DateTime endDate,
   }) async {
-    if (!await refreshPermissions()) return null;
+    if (!await refreshPermissions()) {
+      _lastSourceBrands = {};
+      return null;
+    }
     final points = await _readPoints(
       types: _grantedTypes.toList(),
       startDate: startDate,
       endDate: endDate,
     );
+    _lastSourceBrands = {};
+    _lastSourceBrands = points
+        .map((point) => mapSourceBrand(point.sourceId, point.sourceName))
+        .toSet();
     return aggregateHealthSamples(
       samplesFrom(_health.removeDuplicates(points)),
       fallbackTimestamp: endDate,
@@ -242,6 +272,7 @@ class HealthConnectService {
         restingHr: point.restingHeartRate?.round(),
         sleepHours: sleepHours,
         stress: point.stressScore,
+        activeCalories: point.caloriesBurned,
       );
     } catch (_) {
       return calculateLocalReadiness(
@@ -249,6 +280,7 @@ class HealthConnectService {
         restingHr: point.restingHeartRate?.round(),
         sleepHours: sleepHours,
         stress: point.stressScore,
+        activeCalories: point.caloriesBurned,
         date: point.timestamp,
       );
     }

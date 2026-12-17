@@ -242,6 +242,58 @@ class _NeuroFitProfileScreenState extends State<NeuroFitProfileScreen> {
             ),
           ),
           const SizedBox(height: NeuroFitUiSpace.sectionGap),
+          if (auth.isDemoMode) ...[
+            const UiText('Wearable demo data', style: UiTextStyle.title2),
+            const SizedBox(height: NeuroFitUiSpace.s3),
+            UiSurfaceCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const UiText('Simulate Wearable Source',
+                      style: UiTextStyle.bodyStrong),
+                  const SizedBox(height: NeuroFitUiSpace.s1),
+                  const UiText(
+                    'Presets use sample measurements through the readiness formula. They are not live wearable or Health Connect data.',
+                    style: UiTextStyle.caption,
+                    color: NeuroFitUiTokens.inkMuted,
+                  ),
+                  const SizedBox(height: NeuroFitUiSpace.s2),
+                  DropdownButton<WearableDemoPreset?>(
+                    isExpanded: true,
+                    value: health.demoPreset,
+                    hint: const Text('Choose a demo source'),
+                    items: [
+                      const DropdownMenuItem<WearableDemoPreset?>(
+                        value: null,
+                        child: Text('No simulated source'),
+                      ),
+                      ...WearableDemoPreset.values.map(
+                        (preset) => DropdownMenuItem<WearableDemoPreset?>(
+                          value: preset,
+                          child: Text(preset.label),
+                        ),
+                      ),
+                    ],
+                    onChanged: health.selectDemoPreset,
+                  ),
+                  if (health.isSimulatedReadiness) ...[
+                    const SizedBox(height: NeuroFitUiSpace.s2),
+                    const UiBadge(
+                      label: 'Simulated Demo Data',
+                      icon: Icons.science_outlined,
+                    ),
+                    if (health.readinessScore?.score case final score?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: NeuroFitUiSpace.s2),
+                        child: UiText('Demo readiness: $score',
+                            style: UiTextStyle.bodyStrong),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: NeuroFitUiSpace.sectionGap),
+          ],
           const UiText('Your training', style: UiTextStyle.title2),
           const SizedBox(height: NeuroFitUiSpace.s3),
           UiDarkStatsCard(

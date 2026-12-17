@@ -22,6 +22,7 @@ async def calculate_readiness(data: BiometricInput, user: dict = Depends(identit
         resting_hr=data.resting_hr,
         sleep_hours=data.sleep_hours,
         stress_level=data.stress_level,
+        active_calories=data.active_calories,
     )
     moment = _now()
     return ReadinessScore(date=moment, day=readiness_day(moment), **result)
@@ -53,6 +54,7 @@ async def calculate_readiness_score(
         resting_hr=data.resting_hr,
         sleep_hours=data.sleep_hours,
         stress_level=data.stress_level,
+        active_calories=data.active_calories,
     )
     moment = _now()
     score = ReadinessScore(date=moment, day=readiness_day(moment), **result)

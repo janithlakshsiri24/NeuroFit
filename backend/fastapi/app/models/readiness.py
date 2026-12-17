@@ -15,6 +15,7 @@ class BiometricInput(BaseModel):
     resting_hr: Optional[int] = Field(default=None, ge=20, le=250)
     sleep_hours: Optional[float] = Field(default=None, ge=0, le=24)
     stress_level: Optional[int] = Field(default=None, ge=0, le=100)
+    active_calories: Optional[float] = Field(default=None, ge=0, le=20_000)
     # Accepted for forward compatibility; the current scorer does not read them.
     heart_rate: Optional[float] = Field(default=None, ge=20, le=250)
     steps: Optional[int] = Field(default=None, ge=0, le=200_000)
@@ -32,6 +33,7 @@ class ReadinessScore(BaseModel):
     resting_hr: Optional[int] = None
     sleep_hours: Optional[float] = None
     stress_level: Optional[int] = None
+    active_calories: Optional[float] = None
     recovery_quality: Optional[float] = None
     recommendation: str
     category: str

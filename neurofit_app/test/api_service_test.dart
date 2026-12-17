@@ -15,21 +15,24 @@ void main() {
         'resting_hr': null,
         'sleep_hours': 7.5,
         'stress_level': null,
+        'active_calories': null,
       });
-      return http.Response(jsonEncode({
-        'date': '2026-12-16T00:00:00',
-        'score': 80,
-        'recommendation': 'Moderate training',
-        'signals_used': ['hrv', 'sleep'],
-        'signals_missing': ['stress', 'resting_hr'],
-      }), 200);
+      return http.Response(
+          jsonEncode({
+            'date': '2026-12-16T00:00:00',
+            'score': 80,
+            'recommendation': 'Moderate training',
+            'signals_used': ['hrv', 'sleep'],
+            'signals_missing': ['stress', 'resting_hr', 'active_calories'],
+          }),
+          200);
     });
     await http.runWithClient(() async {
       final api = ApiService()..setAuthToken('test-token');
       final score = await api.calculateReadiness(
           hrv: 52, restingHr: null, sleepHours: 7.5, stress: null);
       expect(score.score, 80);
-      expect(score.signalsMissing, ['stress', 'resting_hr']);
+      expect(score.signalsMissing, ['stress', 'resting_hr', 'active_calories']);
     }, () => client);
   });
 

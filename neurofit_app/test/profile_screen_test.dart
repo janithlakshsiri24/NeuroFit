@@ -77,6 +77,24 @@ void main() {
     expect(find.text('Design Gallery'), findsOneWidget);
   });
 
+  testWidgets('offline Profile can select an explicitly simulated wearable',
+      (tester) async {
+    await tester.pumpWidget(_profileApp(
+      auth: _FakeAuthProvider(_profile()),
+      store: _FakeTrainingStore(),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Simulate Wearable Source'), findsOneWidget);
+    await tester.tap(find.byType(DropdownButton<WearableDemoPreset?>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Garmin Recovery').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Simulated Demo Data'), findsOneWidget);
+    expect(find.text('Demo readiness: 40'), findsOneWidget);
+  });
+
   testWidgets('profile shows an empty state when no account profile exists',
       (tester) async {
     await tester.pumpWidget(_profileApp(

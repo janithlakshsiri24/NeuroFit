@@ -231,6 +231,15 @@ class _ReadinessHubScreenState extends State<ReadinessHubScreen> {
               ),
             ],
           ),
+          if (health.readinessSourceLabel case final sourceLabel?) ...[
+            const SizedBox(height: NeuroFitUiSpace.s2),
+            UiBadge(
+              label: sourceLabel,
+              icon: health.isSimulatedReadiness
+                  ? Icons.science_outlined
+                  : Icons.sync_rounded,
+            ),
+          ],
           const SizedBox(height: NeuroFitUiSpace.sectionGap),
           UiSurfaceCard(
             child: Column(

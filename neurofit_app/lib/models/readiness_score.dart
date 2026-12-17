@@ -7,6 +7,7 @@ class ReadinessScore {
   final int? restingHr;
   final double? sleepHours;
   final int? stressLevel;
+  final double? activeCalories;
   final double? recoveryQuality;
   final String recommendation;
   final List<String> signalsUsed;
@@ -19,6 +20,7 @@ class ReadinessScore {
     required this.restingHr,
     required this.sleepHours,
     required this.stressLevel,
+    this.activeCalories,
     required this.recoveryQuality,
     required this.recommendation,
     this.signalsUsed = const [],
@@ -53,6 +55,7 @@ class ReadinessScore {
         'restingHr': restingHr,
         'sleepHours': sleepHours,
         'stressLevel': stressLevel,
+        'activeCalories': activeCalories,
         'recoveryQuality': recoveryQuality,
         'recommendation': recommendation,
         'signalsUsed': signalsUsed,
@@ -66,6 +69,8 @@ class ReadinessScore {
         restingHr: _optionalInt(json['restingHr'] ?? json['resting_hr']),
         sleepHours: _optionalDouble(json['sleepHours'] ?? json['sleep_hours']),
         stressLevel: _optionalInt(json['stressLevel'] ?? json['stress_level']),
+        activeCalories:
+            _optionalDouble(json['activeCalories'] ?? json['active_calories']),
         recoveryQuality: _optionalDouble(
             json['recoveryQuality'] ?? json['recovery_quality']),
         recommendation: pickString(json, ['recommendation']),

@@ -39,7 +39,8 @@ void main() {
     expect(result.score, isNull);
     expect(result.recoveryQuality, isNull);
     expect(result.signalsUsed, isEmpty);
-    expect(result.signalsMissing, ['hrv', 'sleep', 'stress']);
+    expect(
+        result.signalsMissing, ['hrv', 'sleep', 'stress', 'active_calories']);
   });
 
   test('nullable signals and provenance survive local JSON persistence', () {
@@ -56,6 +57,28 @@ void main() {
     expect(restored.sleepHours, 7.5);
     expect(restored.stressLevel, isNull);
     expect(restored.signalsUsed, ['hrv', 'sleep']);
-    expect(restored.signalsMissing, ['stress', 'resting_hr']);
+    expect(
+        restored.signalsMissing, ['stress', 'resting_hr', 'active_calories']);
+  });
+
+  test('measured active calories add a bounded training-load penalty', () {
+    final baseline = calculateLocalReadiness(
+      hrv: 72,
+      restingHr: 58,
+      sleepHours: 8,
+      stress: 20,
+      date: DateTime(2026),
+    );
+    final highLoad = calculateLocalReadiness(
+      hrv: 72,
+      restingHr: 58,
+      sleepHours: 8,
+      stress: 20,
+      activeCalories: 1200,
+      date: DateTime(2026),
+    );
+    expect(highLoad.score, lessThan(baseline.score!));
+    expect(highLoad.activeCalories, 1200);
+    expect(highLoad.signalsUsed, contains('active_calories'));
   });
 }

@@ -5,6 +5,21 @@ import 'package:health/health.dart';
 import 'package:neurofit_app/services/health_connect_service.dart';
 
 void main() {
+  test('maps Health Connect source app attribution to brand badges', () {
+    expect(HealthConnectService.mapSourceBrand('com.fitbit.FitbitMobile', ''),
+        'Fitbit');
+    expect(HealthConnectService.mapSourceBrand('com.garmin.android.apps', ''),
+        'Garmin');
+    expect(
+        HealthConnectService.mapSourceBrand('com.sec.android.app.shealth', ''),
+        'Samsung Health');
+    expect(
+        HealthConnectService.mapSourceBrand(
+            'com.google.android.apps.fitness', ''),
+        'Google Fit');
+    expect(HealthConnectService.mapSourceBrand('other.app', 'Unknown'),
+        'Health Connect');
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
   const channel = MethodChannel('flutter_health');
   final granted = <String>{};

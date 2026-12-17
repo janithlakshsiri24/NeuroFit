@@ -6,6 +6,7 @@ ReadinessScore calculateLocalReadiness({
   required int? restingHr,
   required double? sleepHours,
   required int? stress,
+  double? activeCalories,
   required DateTime date,
 }) {
   final components = <double>[
@@ -18,8 +19,15 @@ ReadinessScore calculateLocalReadiness({
     if (sleepHours != null) 'sleep',
     if (stress != null) 'stress',
     if (restingHr != null) 'resting_hr',
+    if (activeCalories != null) 'active_calories',
   ];
-  const signalOrder = ['hrv', 'sleep', 'stress', 'resting_hr'];
+  const signalOrder = [
+    'hrv',
+    'sleep',
+    'stress',
+    'resting_hr',
+    'active_calories'
+  ];
   final missing =
       signalOrder.where((signal) => !present.contains(signal)).toList();
   if (components.isEmpty) {
@@ -30,6 +38,7 @@ ReadinessScore calculateLocalReadiness({
       restingHr: restingHr,
       sleepHours: sleepHours,
       stressLevel: stress,
+      activeCalories: activeCalories,
       recoveryQuality: null,
       recommendation: 'Not enough biometric data to calculate readiness.',
       signalsUsed: const [],
@@ -42,6 +51,17 @@ ReadinessScore calculateLocalReadiness({
     recovery *= 0.8;
   } else if (restingHr != null && restingHr > 65) {
     recovery *= 0.9;
+  }
+  // Active energy is a coarse training-load proxy. Apply a small bounded
+  // recovery penalty only when measured; do not infer zero when unavailable.
+  if (activeCalories != null) {
+    recovery *= activeCalories >= 1000
+        ? 0.80
+        : activeCalories >= 700
+            ? 0.90
+            : activeCalories >= 400
+                ? 0.95
+                : 1.0;
   }
   recovery = recovery.clamp(0.0, 100.0);
   final score = _roundHalfEven(recovery);
@@ -59,6 +79,7 @@ ReadinessScore calculateLocalReadiness({
     restingHr: restingHr,
     sleepHours: sleepHours,
     stressLevel: stress,
+    activeCalories: activeCalories,
     recoveryQuality: _roundHalfEven(recovery * 10) / 10,
     recommendation: recommendation,
     signalsUsed: present,
