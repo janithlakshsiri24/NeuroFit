@@ -9,7 +9,7 @@ import '../providers/vision_coach_provider.dart';
 import '../services/mediapipe_service.dart';
 import '../training/training_store.dart';
 import '../theme/neurofit_theme.dart';
-import 'workout/youtube_tutorial_player.dart';
+import 'workout/guidance_video_screen.dart';
 import '../widgets/wellness_disclaimer.dart';
 
 class VisionCoachHud extends StatefulWidget {
@@ -424,49 +424,22 @@ class _VisionCoachHudState extends State<VisionCoachHud> {
                           ),
                       ],
                       const SizedBox(height: NeuroFitUiSpace.s3),
-                      if (coach.tutorialExerciseName == _exerciseName &&
-                          coach.currentTutorial?['videoId'] != null)
-                        TextButton.icon(
-                          onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => YoutubeTutorialPlayer(
-                                      videoId:
-                                          coach.currentTutorial!['videoId']!,
-                                      title: coach.currentTutorial!['title'] ??
-                                          'Form tutorial'))),
-                          style: TextButton.styleFrom(
-                            foregroundColor: NeuroFitVisionHudTokens.accent,
-                            minimumSize: const Size(48, 48),
+                      TextButton.icon(
+                        onPressed: () => Navigator.push<void>(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => GuidanceVideoScreen(
+                              exerciseName: _exerciseName,
+                            ),
                           ),
-                          icon: const Icon(Icons.play_circle_outline),
-                          label: const Text('Watch form tutorial'),
                         ),
-                      if (rule?.supportTier ==
-                              AnalysisSupportTier.guidanceOnly &&
-                          !(coach.tutorialExerciseName == _exerciseName &&
-                              coach.currentTutorial?['videoId'] != null))
-                        TextButton.icon(
-                          onPressed: coach.isTutorialLoading &&
-                                  coach.tutorialExerciseName == _exerciseName
-                              ? null
-                              : () => coach.loadExerciseTutorial(_exerciseName),
-                          style: TextButton.styleFrom(
-                            foregroundColor: NeuroFitVisionHudTokens.accent,
-                            minimumSize: const Size(48, 48),
-                          ),
-                          icon: Icon(coach.isTutorialLoading &&
-                                  coach.tutorialExerciseName == _exerciseName
-                              ? Icons.hourglass_top
-                              : Icons.play_circle_outline),
-                          label: Text(coach.isTutorialLoading &&
-                                  coach.tutorialExerciseName == _exerciseName
-                              ? 'Finding demo…'
-                              : coach.tutorialExerciseName == _exerciseName &&
-                                      coach.currentTutorial != null
-                                  ? 'Retry demo search'
-                                  : 'Find demo video'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: NeuroFitVisionHudTokens.accent,
+                          minimumSize: const Size(48, 48),
                         ),
+                        icon: const Icon(Icons.menu_book_rounded),
+                        label: const Text('Exercise images & steps'),
+                      ),
                       SizedBox(
                           width: double.infinity,
                           child: FilledButton(

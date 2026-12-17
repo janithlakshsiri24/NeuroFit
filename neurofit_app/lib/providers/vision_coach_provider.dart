@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
 import '../services/mediapipe_service.dart';
-import '../services/youtube_service.dart';
 import '../training/training_store.dart';
 
 class VisionCoachProvider extends ChangeNotifier {
@@ -12,7 +11,6 @@ class VisionCoachProvider extends ChangeNotifier {
         _ownsTrainingStore = trainingStore == null;
 
   final MediaPipeService _mediaPipeService = MediaPipeService();
-  final YouTubeService _youTubeService = YouTubeService();
   final TrainingStore _trainingStore;
   final bool _ownsTrainingStore;
   final RepCounter _repCounter = RepCounter();
@@ -24,13 +22,8 @@ class VisionCoachProvider extends ChangeNotifier {
   bool _isAnalyzing = false;
   FormCorrection? _lastCorrection;
   List<FormCorrection> _corrections = [];
-  Map<String, String>? _currentTutorial;
   bool _isProcessing = false;
-  bool _isTutorialLoading = false;
   String? _currentExercise;
-  String? _tutorialForIssue;
-  String? _tutorialExerciseName;
-  int _tutorialRequestId = 0;
   String? _historyUserId;
   String? _historySessionId;
   CameraController? _cameraController;
@@ -43,10 +36,7 @@ class VisionCoachProvider extends ChangeNotifier {
   bool get isAnalyzing => _isAnalyzing;
   FormCorrection? get lastCorrection => _lastCorrection;
   List<FormCorrection> get corrections => _corrections;
-  Map<String, String>? get currentTutorial => _currentTutorial;
   bool get isProcessing => _isProcessing;
-  bool get isTutorialLoading => _isTutorialLoading;
-  String? get tutorialExerciseName => _tutorialExerciseName;
   String? get currentExercise => _currentExercise;
   List<PoseLandmark> get poseLandmarks =>
       _mediaPipeService.currentLandmarks ?? const [];
@@ -133,8 +123,6 @@ class VisionCoachProvider extends ChangeNotifier {
     }
     _currentExercise = exerciseName;
     _lastCorrection = null;
-    _currentTutorial = null;
-    _tutorialForIssue = null;
     _corrections = [];
     _repCounter.reset();
     _landmarkSmoother.reset();
@@ -151,8 +139,6 @@ class VisionCoachProvider extends ChangeNotifier {
     _holdTracker.update(aligned: false, at: DateTime.now());
     _currentExercise = null;
     _lastCorrection = null;
-    _tutorialRequestId++;
-    _isTutorialLoading = false;
     if (_cameraController?.value.isStreamingImages == true) {
       _cameraController!.stopImageStream();
     }
@@ -206,10 +192,6 @@ class VisionCoachProvider extends ChangeNotifier {
         _lastCorrectionAt = now;
         _corrections.add(correction);
         unawaited(recordFormCorrection(correction, at: now));
-        if (_tutorialForIssue != correction.issue) {
-          _tutorialForIssue = correction.issue;
-          _fetchTutorialForCorrection(correction);
-        }
       }
       _notify();
     } catch (error) {
@@ -218,35 +200,6 @@ class VisionCoachProvider extends ChangeNotifier {
     } finally {
       _isProcessing = false;
     }
-  }
-
-  Future<void> _fetchTutorialForCorrection(FormCorrection correction) async {
-    final requestId = ++_tutorialRequestId;
-    _tutorialExerciseName = correction.exerciseName;
-    _currentTutorial = null;
-    _isTutorialLoading = true;
-    _notify();
-    final tutorial = await _youTubeService.searchExerciseTutorial(
-      correction.exerciseName,
-      issue: correction.issue,
-    );
-    if (_disposed || requestId != _tutorialRequestId) return;
-    _currentTutorial = tutorial;
-    _isTutorialLoading = false;
-    _notify();
-  }
-
-  Future<void> loadExerciseTutorial(String exerciseName) async {
-    final requestId = ++_tutorialRequestId;
-    _tutorialExerciseName = exerciseName;
-    _currentTutorial = null;
-    _isTutorialLoading = true;
-    _notify();
-    final tutorial = await _youTubeService.searchExerciseTutorial(exerciseName);
-    if (_disposed || requestId != _tutorialRequestId) return;
-    _currentTutorial = tutorial;
-    _isTutorialLoading = false;
-    _notify();
   }
 
   Future<void> sendHeartRate(int bpm) async {

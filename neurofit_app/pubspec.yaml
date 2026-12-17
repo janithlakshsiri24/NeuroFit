@@ -36,7 +36,6 @@ dependencies:
   flutter_local_notifications: ^18.0.1
   timezone: ^0.10.0
   passkeys: ^2.23.1
-  youtube_player_iframe: 5.2.2
 
 dev_dependencies:
   flutter_test:

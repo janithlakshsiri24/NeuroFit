@@ -471,7 +471,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                       runSpacing: NeuroFitUiSpace.s2,
                       children: [
                         UiPillButton(
-                          label: 'Watch demo',
+                          label: 'Exercise guide',
                           icon: Icons.play_circle_outline_rounded,
                           variant: UiButtonVariant.dark,
                           onPressed: () {
@@ -480,7 +480,9 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                                 context,
                                 MaterialPageRoute(
                                   builder: (_) => GuidanceVideoScreen(
-                                      exerciseName: exercise.name),
+                                    exerciseName: exercise.name,
+                                    fallbackExercise: exercise,
+                                  ),
                                 ));
                           },
                         ),

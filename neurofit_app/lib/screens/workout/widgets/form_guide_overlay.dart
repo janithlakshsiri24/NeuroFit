@@ -46,7 +46,8 @@ class FormGuideOverlay extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('\u2022 ', style: TextStyle(color: Colors.white70)),
+                    const Text('\u2022 ',
+                        style: TextStyle(color: Colors.white70)),
                     Expanded(
                       child: Text(
                         tip,
@@ -62,7 +63,8 @@ class FormGuideOverlay extends StatelessWidget {
             OutlinedButton.icon(
               icon: const Icon(Icons.photo_library_outlined),
               label: const Text('Preview · How to perform'),
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => ExercisePreviewScreen(
                   exerciseName: exercise.name,
                   assetFolder: ExercisePreviewScreen.folders[exercise.id]!,
@@ -72,9 +74,12 @@ class FormGuideOverlay extends StatelessWidget {
           ],
           TextButton.icon(
             icon: const Icon(Icons.play_circle_outline),
-            label: const Text('YouTube guidance video'),
+            label: const Text('Images & exercise steps'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => GuidanceVideoScreen(exerciseName: exercise.name),
+              builder: (_) => GuidanceVideoScreen(
+                exerciseName: exercise.name,
+                fallbackExercise: exercise,
+              ),
             )),
           ),
           if (correction != null) ...[

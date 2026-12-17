@@ -41,7 +41,7 @@ void main() {
     expect(find.text('Retry camera'), findsNothing);
   });
 
-  testWidgets('guidance-only exercise keeps honest guidance and demo fallback',
+  testWidgets('guidance-only exercise keeps honest guidance and image guide',
       (tester) async {
     final coach = _HudVisionCoachProvider(cameraReady: true);
     await tester.pumpWidget(_hudApp(
@@ -55,7 +55,7 @@ void main() {
         find.text(
             'Use the exercise guide; this movement is not graded by the camera.'),
         findsOneWidget);
-    expect(find.text('Find demo video'), findsOneWidget);
+    expect(find.text('Exercise images & steps'), findsOneWidget);
     expect(find.text('Camera guidance unavailable'), findsOneWidget);
     expect(find.byType(CameraPreview), findsNothing);
     expect(tester.widget<Scaffold>(find.byType(Scaffold).first).backgroundColor,
