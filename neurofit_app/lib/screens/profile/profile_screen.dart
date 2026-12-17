@@ -97,7 +97,7 @@ class ProfileScreen extends StatelessWidget {
                                         ? user!.displayName[0].toUpperCase()
                                         : 'N',
                                     style: const TextStyle(
-                                        color: NeuroFitTokens.canvas,
+                                        color: NeuroFitUiTokens.ink,
                                         fontSize: 24,
                                         fontWeight: FontWeight.w800))),
                             const SizedBox(width: 14),
@@ -233,7 +233,8 @@ class ProfileScreen extends StatelessWidget {
                           subtitle: const Text('Consent, export, and deletion'),
                           trailing: const Icon(Icons.chevron_right,
                               color: NeuroFitTokens.cyan),
-                          onTap: () => Navigator.pushNamed(context, '/privacy')),
+                          onTap: () =>
+                              Navigator.pushNamed(context, '/privacy')),
                       const Divider(color: NeuroFitTokens.borderTop),
                       ListTile(
                           contentPadding: EdgeInsets.zero,

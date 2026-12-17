@@ -441,8 +441,8 @@ class _AICoachScreenState extends State<AICoachScreen> {
           ),
           child: Text(
             msg.text,
-            style:
-                const TextStyle(fontSize: 14, height: 1.4, color: Colors.white),
+            style: const TextStyle(
+                fontSize: 14, height: 1.4, color: NF.textPrimary),
           ),
         ),
       );

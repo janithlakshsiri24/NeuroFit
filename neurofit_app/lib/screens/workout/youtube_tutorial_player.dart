@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 class YoutubeTutorialPlayer extends StatefulWidget {
@@ -97,6 +98,15 @@ class _YoutubeTutorialPlayerState extends State<YoutubeTutorialPlayer>
                 backgroundColor: Colors.black, body: Center(child: player));
           return Scaffold(
             appBar: AppBar(title: const Text('Exercise tutorial'), actions: [
+              IconButton(
+                  tooltip: 'Open in YouTube',
+                  icon: const Icon(Icons.open_in_new_rounded),
+                  onPressed: () => launchUrl(
+                        Uri.https('www.youtube.com', '/watch', {
+                          'v': widget.videoId,
+                        }),
+                        mode: LaunchMode.externalApplication,
+                      )),
               IconButton(
                   tooltip: 'Close video',
                   icon: const Icon(Icons.close),

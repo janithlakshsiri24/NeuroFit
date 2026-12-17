@@ -352,7 +352,7 @@ class _DayChip extends StatelessWidget {
               backgroundColor:
                   selected ? NeuroFitTokens.cyan : NeuroFitTokens.card,
               foregroundColor:
-                  selected ? NeuroFitTokens.canvas : NeuroFitTokens.textPrimary,
+                  selected ? NeuroFitUiTokens.ink : NeuroFitTokens.textPrimary,
               side: BorderSide(
                   color: selected
                       ? NeuroFitTokens.cyan

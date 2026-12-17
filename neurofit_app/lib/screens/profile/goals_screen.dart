@@ -131,7 +131,7 @@ class _GoalsScreenState extends State<GoalsScreen> {
                                           ? NeuroFitTokens.cyan
                                           : NeuroFitTokens.card,
                                       foregroundColor: _days == day
-                                          ? NeuroFitTokens.canvas
+                                          ? NeuroFitUiTokens.ink
                                           : NeuroFitTokens.textPrimary,
                                       side: BorderSide(
                                           color: _days == day

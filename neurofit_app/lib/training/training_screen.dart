@@ -462,10 +462,12 @@ class _TrainingScreenState extends State<TrainingScreen> {
             return Chip(
                 label: Text('$muscle: $status'),
                 backgroundColor: hours < 48
-                    ? Colors.orange.shade900
+                    ? NF.mintTint
                     : hours < 168
-                        ? Colors.teal.shade900
-                        : null);
+                        ? NF.surface
+                        : null,
+                labelStyle: TextStyle(
+                    color: hours < 48 ? NF.accentDim : NF.textSecondary));
           })
       ]),
       Wrap(spacing: 4, runSpacing: 4, children: [
@@ -483,8 +485,13 @@ class _TrainingScreenState extends State<TrainingScreen> {
                     width: 32,
                     height: 32,
                     alignment: Alignment.center,
-                    color: count > 0 ? Colors.teal : Colors.white12,
-                    child: Text('${DateTime.parse(date).day}')));
+                    decoration: BoxDecoration(
+                      color: count > 0 ? NF.mintTint : NF.surface,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text('${DateTime.parse(date).day}',
+                        style: TextStyle(
+                            color: count > 0 ? NF.accentDim : NF.textMuted))));
           })
       ]),
       for (final id in ids)

@@ -31,7 +31,7 @@ class _BentoCardState extends State<BentoCard> {
   @override
   Widget build(BuildContext context) {
     final surface =
-        widget.elevated ? NeuroFitTokens.elevated : NeuroFitTokens.card;
+        widget.elevated ? NeuroFitUiTokens.bg : NeuroFitUiTokens.surface;
 
     return Semantics(
       label: widget.semanticLabel,
@@ -42,16 +42,14 @@ class _BentoCardState extends State<BentoCard> {
         curve: Curves.easeOutCubic,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: NeuroFitTokens.cardBorder,
-            borderRadius: BorderRadius.circular(NeuroFitTokens.cardRadius),
+            color: NeuroFitUiTokens.border,
+            borderRadius: BorderRadius.circular(NeuroFitUiRadius.lg),
           ),
           child: Padding(
             padding: const EdgeInsets.all(1),
             child: Material(
               color: Colors.transparent,
-              borderRadius: BorderRadius.circular(
-                NeuroFitTokens.cardRadius - 1,
-              ),
+              borderRadius: BorderRadius.circular(NeuroFitUiRadius.lg - 1),
               clipBehavior: Clip.antiAlias,
               child: Ink(
                 decoration: BoxDecoration(
@@ -63,14 +61,14 @@ class _BentoCardState extends State<BentoCard> {
                           radius: 1.5,
                           colors: [
                             Color.alphaBlend(
-                              widget.glowColor!.withValues(alpha: 0.11),
+                              widget.glowColor!.withValues(alpha: 0.045),
                               surface,
                             ),
                             surface,
                           ],
                         ),
                   borderRadius: BorderRadius.circular(
-                    NeuroFitTokens.cardRadius - 1,
+                    NeuroFitUiRadius.lg - 1,
                   ),
                 ),
                 child: InkWell(

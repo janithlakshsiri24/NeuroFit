@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Tokens for the new NeuroFit interface. Existing screens can migrate to this
-/// theme independently without changing their data or navigation code.
+/// Compatibility names used across the app, now backed by the current light
+/// NeuroFit palette so legacy flows follow the same visual system.
 abstract final class NeuroFitTokens {
-  static const canvas = Color(0xFF06090F);
-  static const card = Color(0xFF0F1622);
-  static const elevated = Color(0xFF162032);
-  static const borderTop = Color(0xFF2B3D5B);
-  static const borderBottom = Color(0xFF141D2D);
-  static const cyan = Color(0xFF00E5FF);
-  static const cobalt = Color(0xFF2979FF);
-  static const lime = Color(0xFFC6FF00);
-  static const alert = Color(0xFFFF4D6D);
-  static const textPrimary = Color(0xFFF8FAFC);
-  static const textSecondary = Color(0xFF9DABBD);
-  static const textMuted = Color(0xFF64748B);
+  static const canvas = NeuroFitUiTokens.bg;
+  static const card = NeuroFitUiTokens.surface;
+  static const elevated = NeuroFitUiTokens.bg;
+  static const borderTop = NeuroFitUiTokens.border;
+  static const borderBottom = NeuroFitUiTokens.border;
+  static const cyan = NeuroFitUiTokens.accentText;
+  static const cobalt = NeuroFitUiTokens.accent;
+  static const lime = NeuroFitUiTokens.accent;
+  static const alert = NeuroFitUiTokens.danger;
+  static const textPrimary = NeuroFitUiTokens.ink;
+  static const textSecondary = NeuroFitUiTokens.inkMuted;
+  static const textMuted = NeuroFitUiTokens.inkSubtle;
 
   static const screenPadding = 16.0;
   static const gridGap = 12.0;
@@ -31,12 +31,11 @@ abstract final class NeuroFitTokens {
   static const dataGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [cyan, cobalt],
+    colors: [NeuroFitUiTokens.accent, NeuroFitUiTokens.accentText],
   );
 }
 
-/// Light design-system palette for the approved UI refresh. Legacy screens keep
-/// using [NeuroFitTokens] until their individual Phase 3 migration loops.
+/// Shared light design-system palette used by all non-camera screens.
 abstract final class NeuroFitUiTokens {
   static const bg = Color(0xFFFFFFFF);
   static const canvas = Color(0xFFFAFAF9);
@@ -217,112 +216,79 @@ abstract final class NeuroFitUiTheme {
       ),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
+      appBarTheme: const AppBarTheme(
+        backgroundColor: NeuroFitUiTokens.bg,
+        foregroundColor: NeuroFitUiTokens.ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      cardTheme: CardThemeData(
+        color: NeuroFitUiTokens.surface,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NeuroFitUiRadius.lg),
+          side: const BorderSide(color: NeuroFitUiTokens.border),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: NeuroFitUiTokens.surface,
+        labelStyle: const TextStyle(color: NeuroFitUiTokens.inkMuted),
+        hintStyle: const TextStyle(color: NeuroFitUiTokens.inkSubtle),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NeuroFitUiRadius.md),
+          borderSide: const BorderSide(color: NeuroFitUiTokens.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NeuroFitUiRadius.md),
+          borderSide: const BorderSide(color: NeuroFitUiTokens.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(NeuroFitUiRadius.md),
+          borderSide:
+              const BorderSide(color: NeuroFitUiTokens.accentText, width: 1.5),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: NeuroFitUiTokens.accent,
+          foregroundColor: NeuroFitUiTokens.ink,
+          minimumSize: const Size(NeuroFitUiSpace.touchTarget, 48),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(NeuroFitUiRadius.pill)),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: NeuroFitUiTokens.ink,
+          minimumSize: const Size(NeuroFitUiSpace.touchTarget, 48),
+          side: const BorderSide(color: NeuroFitUiTokens.border),
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(NeuroFitUiRadius.pill)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: NeuroFitUiTokens.bg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NeuroFitUiRadius.lg),
+        ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: NeuroFitUiTokens.bg,
+        modalBackgroundColor: NeuroFitUiTokens.bg,
+        surfaceTintColor: Colors.transparent,
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: NeuroFitUiTokens.accent,
+        foregroundColor: NeuroFitUiTokens.ink,
+      ),
     );
   }
 }
 
 abstract final class NeuroFitDesignTheme {
-  static ThemeData get dark {
-    final base = ThemeData.dark(useMaterial3: true);
-    final textTheme = GoogleFonts.plusJakartaSansTextTheme(base.textTheme)
-        .apply(
-            bodyColor: NeuroFitTokens.textPrimary,
-            displayColor: NeuroFitTokens.textPrimary);
+  static ThemeData get dark => NeuroFitUiTheme.light;
 
-    return base.copyWith(
-      scaffoldBackgroundColor: NeuroFitTokens.canvas,
-      colorScheme: const ColorScheme.dark(
-        primary: NeuroFitTokens.cyan,
-        onPrimary: NeuroFitTokens.canvas,
-        secondary: NeuroFitTokens.lime,
-        onSecondary: NeuroFitTokens.canvas,
-        surface: NeuroFitTokens.card,
-        onSurface: NeuroFitTokens.textPrimary,
-        error: NeuroFitTokens.alert,
-      ),
-      textTheme: textTheme.copyWith(
-        displayLarge: textTheme.displayLarge?.copyWith(
-          fontSize: 48,
-          fontWeight: FontWeight.w400,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-        headlineMedium: textTheme.headlineMedium?.copyWith(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-        ),
-        bodyMedium: textTheme.bodyMedium?.copyWith(
-          fontSize: 15,
-          color: NeuroFitTokens.textSecondary,
-        ),
-        labelSmall: textTheme.labelSmall?.copyWith(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 1.2,
-          color: NeuroFitTokens.textMuted,
-        ),
-      ),
-      materialTapTargetSize: MaterialTapTargetSize.padded,
-      splashFactory: InkRipple.splashFactory,
-      cardTheme: CardThemeData(
-        color: NeuroFitTokens.card,
-        elevation: 0,
-        margin: const EdgeInsets.all(0),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NeuroFitTokens.cardRadius),
-          side: const BorderSide(color: NeuroFitTokens.borderTop),
-        ),
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: NeuroFitTokens.elevated,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(NeuroFitTokens.cardRadius),
-          side: const BorderSide(color: NeuroFitTokens.borderTop),
-        ),
-      ),
-      bottomSheetTheme: const BottomSheetThemeData(
-        backgroundColor: NeuroFitTokens.elevated,
-        modalBackgroundColor: NeuroFitTokens.elevated,
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: NeuroFitTokens.elevated,
-        labelStyle: const TextStyle(color: NeuroFitTokens.textSecondary),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: NeuroFitTokens.borderTop),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: NeuroFitTokens.borderTop),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: NeuroFitTokens.cyan, width: 1.5),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: NeuroFitTokens.cyan,
-          minimumSize: const Size(NeuroFitTokens.minTouchTarget, 48),
-          side: const BorderSide(color: NeuroFitTokens.borderTop),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-      ),
-      appBarTheme: const AppBarTheme(
-        backgroundColor: NeuroFitTokens.canvas,
-        foregroundColor: NeuroFitTokens.textPrimary,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-      ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          backgroundColor: NeuroFitTokens.lime,
-          foregroundColor: NeuroFitTokens.canvas,
-          minimumSize: const Size(NeuroFitTokens.minTouchTarget, 52),
-          shape: const StadiumBorder(),
-        ),
-      ),
-    );
-  }
+  static ThemeData get light => NeuroFitUiTheme.light;
 }

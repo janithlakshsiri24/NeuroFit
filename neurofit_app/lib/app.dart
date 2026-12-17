@@ -10,9 +10,9 @@ class NeuroFitApp extends StatelessWidget {
     return MaterialApp(
       title: 'NeuroFit',
       debugShowCheckedModeBanner: false,
-      theme: NeuroFitDesignTheme.dark,
-      darkTheme: NeuroFitDesignTheme.dark,
-      themeMode: ThemeMode.dark,
+      theme: NeuroFitDesignTheme.light,
+      darkTheme: NeuroFitDesignTheme.light,
+      themeMode: ThemeMode.light,
       initialRoute: AppRoutes.session,
       routes: AppRoutes.routes,
     );

@@ -4,33 +4,88 @@ import '../config/routes.dart';
 import '../theme/neurofit_theme.dart';
 import '../widgets/design_system_components.dart';
 
-/// Internal static preview of Phase 2 components. Values shown here are
-/// illustrative component examples, not a user's profile or workout data.
-class DesignGalleryScreen extends StatelessWidget {
+/// Interactive component playground. Any numbers shown are explicitly previews.
+class DesignGalleryScreen extends StatefulWidget {
   const DesignGalleryScreen({super.key});
+
+  @override
+  State<DesignGalleryScreen> createState() => _DesignGalleryScreenState();
+}
+
+class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
+  String _selectedChip = 'Selected';
+  int _selectedTab = 0;
+  bool _previewRecovered = false;
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openTab(int index) {
+    if (index == 2) {
+      Navigator.pushNamed(context, AppRoutes.visionCoach);
+      return;
+    }
+    Navigator.pushReplacementNamed(context, AppRoutes.home,
+        arguments: index < 2 ? index : index - 1);
+  }
 
   @override
   Widget build(BuildContext context) => Theme(
         data: NeuroFitUiTheme.light,
-        child: Builder(
-            builder: (context) => Scaffold(
-                  backgroundColor: NeuroFitUiTokens.bg,
-                  body: const UiScreen(
-                    bottomInset: NeuroFitUiSpace.navContentInset,
-                    child: _GalleryContent(),
-                  ),
-                  bottomNavigationBar: UiFloatingTabBar(
-                    selected: 'Home',
-                    onSelect: (_) {},
-                    onVisionCoach: () =>
-                        Navigator.pushNamed(context, AppRoutes.visionCoach),
-                  ),
-                )),
+        child: Scaffold(
+          backgroundColor: NeuroFitUiTokens.bg,
+          body: UiScreen(
+            bottomInset: NeuroFitUiSpace.navContentInset,
+            child: _GalleryContent(
+              selectedChip: _selectedChip,
+              onChipSelected: (value) => setState(() => _selectedChip = value),
+              previewRecovered: _previewRecovered,
+              onPreviewAction: (message) => _message(message),
+              onRetryPreview: () => setState(() => _previewRecovered = true),
+            ),
+          ),
+          bottomNavigationBar: UiFloatingTabBar(
+            selected: const [
+              'Home',
+              'Workouts',
+              'Vision Coach',
+              'Activity',
+              'Profile'
+            ][_selectedTab],
+            onSelect: (tab) {
+              final index = switch (tab) {
+                'Home' => 0,
+                'Workouts' => 1,
+                'Activity' => 3,
+                'Profile' => 4,
+                _ => _selectedTab,
+              };
+              setState(() => _selectedTab = index);
+              _openTab(index);
+            },
+            onVisionCoach: () => _openTab(2),
+          ),
+        ),
       );
 }
 
 class _GalleryContent extends StatelessWidget {
-  const _GalleryContent();
+  const _GalleryContent({
+    required this.selectedChip,
+    required this.onChipSelected,
+    required this.previewRecovered,
+    required this.onPreviewAction,
+    required this.onRetryPreview,
+  });
+
+  final String selectedChip;
+  final ValueChanged<String> onChipSelected;
+  final bool previewRecovered;
+  final ValueChanged<String> onPreviewAction;
+  final VoidCallback onRetryPreview;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -42,7 +97,7 @@ class _GalleryContent extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                   UiText('Design Gallery', style: UiTextStyle.title1),
-                  UiText('Phase 2 · static component previews',
+                  UiText('Interactive component previews',
                       style: UiTextStyle.caption,
                       color: NeuroFitUiTokens.inkMuted),
                 ])),
@@ -86,43 +141,55 @@ class _GalleryContent extends StatelessWidget {
                     UiPillButton(
                         label: 'Primary action',
                         icon: Icons.play_arrow_rounded,
-                        onPressed: () {}),
+                        onPressed: () => onPreviewAction(
+                            'Primary action preview selected.')),
                     UiPillButton(
                         label: 'Dark action',
                         variant: UiButtonVariant.dark,
-                        onPressed: () {}),
+                        onPressed: () =>
+                            onPreviewAction('Dark action preview selected.')),
                     UiPillButton(
                         label: 'Secondary',
                         variant: UiButtonVariant.ghost,
-                        onPressed: () {}),
-                    const UiChip(label: 'Selected', selected: true),
-                    const UiChip(label: 'Available', selected: false),
+                        onPressed: () => onPreviewAction(
+                            'Secondary action preview selected.')),
+                    UiChip(
+                        label: 'Selected',
+                        selected: selectedChip == 'Selected',
+                        onTap: () => onChipSelected('Selected')),
+                    UiChip(
+                        label: 'Available',
+                        selected: selectedChip == 'Available',
+                        onTap: () => onChipSelected('Available')),
                     const UiBadge(label: 'Preview badge'),
                     UiIconButton(
                         icon: Icons.notifications_none_rounded,
-                        label: 'Notifications',
+                        label: 'Preview notification action',
                         showDot: true,
-                        onPressed: () {}),
+                        onPressed: () => onPreviewAction(
+                            'Notification icon preview pressed.')),
                   ])),
           _section(
               'Surfaces and stats',
-              const Column(children: [
-                UiSurfaceCard(
+              Column(children: [
+                const UiSurfaceCard(
                     child: UiText('Surface card · component preview',
                         style: UiTextStyle.bodyStrong)),
-                SizedBox(height: NeuroFitUiSpace.s3),
+                const SizedBox(height: NeuroFitUiSpace.s3),
                 UiDarkStatsCard(
-                  stats: [
+                  stats: const [
                     (value: '—', label: 'Sessions'),
                     (value: '—', label: 'Readiness days'),
                     (value: '—', label: 'Form checks')
                   ],
-                  progress: 0,
-                  progressLabel: 'Illustrative progress',
-                  actionLabel: 'Edit',
+                  progress: previewRecovered ? .5 : 0,
+                  progressLabel: 'Preview only · no personal data',
+                  actionLabel: 'Preview action',
+                  onAction: () => onPreviewAction(
+                      'Stats-card action is a design preview only.'),
                 ),
-                SizedBox(height: NeuroFitUiSpace.s3),
-                Row(children: [
+                const SizedBox(height: NeuroFitUiSpace.s3),
+                const Row(children: [
                   Expanded(
                       child: UiStatTile(
                           label: 'Sessions',
@@ -139,11 +206,14 @@ class _GalleryContent extends StatelessWidget {
               ])),
           _section(
               'Rows and activity item',
-              const Column(children: [
+              Column(children: [
                 UiListRow(
                     icon: Icons.history_rounded,
                     title: 'Workout history',
-                    subtitle: 'TrainingStore records'),
+                    subtitle: 'Open the Activity tab',
+                    onTap: () => Navigator.pushReplacementNamed(
+                        context, AppRoutes.home,
+                        arguments: 2)),
                 SizedBox(height: NeuroFitUiSpace.s3),
                 UiItemCard(
                     category: 'SESSION PREVIEW',
@@ -153,31 +223,45 @@ class _GalleryContent extends StatelessWidget {
               ])),
           _section(
               'Hero action and movement preview',
-              const Column(children: [
+              Column(children: [
                 UiHeroCtaCard(
                     title: 'Start a workout',
-                    caption: 'Primary action card preview',
-                    onTap: _noop),
-                SizedBox(height: NeuroFitUiSpace.s3),
-                UiMovementPreviewCard(),
+                    caption: 'Primary action component preview',
+                    onTap: () => onPreviewAction(
+                        'In the app, this card starts the recommended workout.')),
+                const SizedBox(height: NeuroFitUiSpace.s3),
+                UiMovementPreviewCard(
+                    onConfirm: () =>
+                        onPreviewAction('Movement preview action selected.')),
               ])),
           _section(
               'Loading and feedback states',
-              const Column(children: [
-                UiSkeletonBlock(
-                    width: NeuroFitUiSpace.skeletonPreviewWidth,
-                    height: NeuroFitUiSpace.skeletonHeight),
-                SizedBox(height: NeuroFitUiSpace.s3),
-                UiEmptyState(
-                    title: 'No sessions yet',
-                    help: 'Completed sessions will appear here.',
-                    action: 'View workouts',
-                    onAction: _noop),
-                SizedBox(height: NeuroFitUiSpace.s3),
-                UiErrorState(
-                    title: 'Could not load preview',
-                    help: 'Check your connection and try again.',
-                    onRetry: _noop),
+              Column(children: [
+                if (previewRecovered)
+                  UiEmptyState(
+                    title: 'Preview ready',
+                    help: 'The gallery retry action is working.',
+                    action: 'Retry again',
+                    onAction: onRetryPreview,
+                  )
+                else ...[
+                  const UiSkeletonBlock(
+                      width: NeuroFitUiSpace.skeletonPreviewWidth,
+                      height: NeuroFitUiSpace.skeletonHeight),
+                  const SizedBox(height: NeuroFitUiSpace.s3),
+                  UiEmptyState(
+                      title: 'No sessions yet',
+                      help: 'Completed sessions will appear here.',
+                      action: 'Open Workouts',
+                      onAction: () => Navigator.pushReplacementNamed(
+                          context, AppRoutes.home,
+                          arguments: 1)),
+                  const SizedBox(height: NeuroFitUiSpace.s3),
+                  UiErrorState(
+                      title: 'Preview error state',
+                      help: 'Retry to see the component change state.',
+                      onRetry: onRetryPreview),
+                ],
               ])),
         ],
       );
@@ -191,5 +275,3 @@ class _GalleryContent extends StatelessWidget {
         ]),
       );
 }
-
-void _noop() {}
