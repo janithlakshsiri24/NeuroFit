@@ -223,7 +223,15 @@ class _NeuroFitProfileScreenState extends State<NeuroFitProfileScreen> {
                     UiBadge(
                       label: healthConnected
                           ? 'Health Connect Connected'
-                          : 'Health Connect Disconnected',
+                          : !health.isAvailableOnDevice
+                              ? 'Health Connect Unavailable'
+                              : !health.hasHealthDataConsent
+                                  ? 'Health Setup Needed'
+                                  : !health.isConnected
+                                      ? 'Health Permission Needed'
+                                      : health.hasPartialHealthPermissions
+                                          ? 'Health Permissions Partial'
+                                          : 'Health Connect Connected',
                       icon: healthConnected
                           ? Icons.favorite_outline_rounded
                           : Icons.heart_broken_outlined,

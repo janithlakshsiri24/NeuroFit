@@ -62,14 +62,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  Future<void> _handleAppleSignIn() async {
-    final authProvider = context.read<AuthProvider>();
-    await authProvider.signInWithApple();
-    if (authProvider.error == null && authProvider.isAuthenticated && mounted) {
-      _goAfterAuth(authProvider);
-    }
-  }
-
   Future<void> _handleFacebookSignIn() async {
     final authProvider = context.read<AuthProvider>();
     await authProvider.signInWithFacebook();
@@ -86,10 +78,8 @@ class _LoginScreenState extends State<LoginScreen> {
       title: 'Nice to see you again',
       subtitle: 'Enter your credentials to continue your fitness journey.',
       onGoogleSignIn: _handleGoogleSignIn,
-      onAppleSignIn: _handleAppleSignIn,
       onFacebookSignIn: _handleFacebookSignIn,
       googleLoading: authProvider.isLoading,
-      appleLoading: authProvider.isLoading,
       facebookLoading: authProvider.isLoading,
       primaryAction: AuthPrimaryButton(
         label: 'Sign In',

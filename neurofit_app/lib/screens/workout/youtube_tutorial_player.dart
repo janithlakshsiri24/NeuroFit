@@ -29,7 +29,7 @@ class _YoutubeTutorialPlayerState extends State<YoutubeTutorialPlayer>
     WidgetsBinding.instance.addObserver(this);
     _controller = YoutubePlayerController.fromVideoId(
       videoId: widget.videoId,
-      autoPlay: false,
+      autoPlay: true,
       params: const YoutubePlayerParams(
           showControls: true, showFullscreenButton: true, playsInline: true),
     );

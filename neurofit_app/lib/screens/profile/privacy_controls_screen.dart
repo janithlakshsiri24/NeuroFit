@@ -55,7 +55,7 @@ class _PrivacyControlsScreenState extends State<PrivacyControlsScreen> {
       if (!mounted) return;
       setState(() => _healthConsent = accepted);
       await context.read<HealthProvider>().setHealthDataConsent(accepted,
-          userId: uid, requestPermissions: false);
+          userId: uid, requestPermissions: accepted);
       if (mounted && accepted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text(
@@ -188,8 +188,8 @@ class _PrivacyControlsScreenState extends State<PrivacyControlsScreen> {
                 title: const Text('Allow health-data processing'),
                 subtitle: Text(
                   _healthConsent
-                      ? 'Consent is on. Health Connect status: ${health.connectionStatus}'
-                      : 'Off. No Health Connect readings are accessed.',
+                      ? 'Consent is on. ${health.connectionStatus}'
+                      : 'Off. No Health Connect readings are accessed. Turn this on to request Android Health Connect permissions.',
                   style: const TextStyle(
                       color: NeuroFitTokens.textSecondary, fontSize: 12),
                 ),

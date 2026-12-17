@@ -9,18 +9,16 @@ class AuthLayout extends StatelessWidget {
       required this.subtitle,
       required this.form,
       this.onGoogleSignIn,
-      this.onAppleSignIn,
       this.onFacebookSignIn,
       this.primaryAction,
       this.footer,
       this.googleLoading = false,
-      this.appleLoading = false,
       this.facebookLoading = false});
   final String title, subtitle;
   final Widget form;
-  final VoidCallback? onGoogleSignIn, onAppleSignIn, onFacebookSignIn;
+  final VoidCallback? onGoogleSignIn, onFacebookSignIn;
   final Widget? primaryAction, footer;
-  final bool googleLoading, appleLoading, facebookLoading;
+  final bool googleLoading, facebookLoading;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -59,30 +57,20 @@ class AuthLayout extends StatelessWidget {
                           ]
                         ])),
                     const SizedBox(height: 20),
-                    if (onGoogleSignIn != null ||
-                        onAppleSignIn != null ||
-                        onFacebookSignIn != null) ...[
+                    if (onGoogleSignIn != null || onFacebookSignIn != null) ...[
                       const _Divider(),
                       const SizedBox(height: 18),
                       if (onGoogleSignIn != null)
                         _SocialButton(
                             label: 'Continue with Google',
-                            icon: Icons.g_mobiledata,
+                            icon: const _GoogleBrandMark(),
                             loading: googleLoading,
                             onPressed: onGoogleSignIn),
-                      if (onAppleSignIn != null) ...[
-                        const SizedBox(height: 10),
-                        _SocialButton(
-                            label: 'Continue with Apple',
-                            icon: Icons.apple,
-                            loading: appleLoading,
-                            onPressed: onAppleSignIn)
-                      ],
                       if (onFacebookSignIn != null) ...[
                         const SizedBox(height: 10),
                         _SocialButton(
                             label: 'Continue with Facebook',
-                            icon: Icons.facebook,
+                            icon: const _FacebookBrandMark(),
                             loading: facebookLoading,
                             onPressed: onFacebookSignIn)
                       ],
@@ -133,7 +121,7 @@ class _SocialButton extends StatelessWidget {
       required this.loading,
       required this.onPressed});
   final String label;
-  final IconData icon;
+  final Widget icon;
   final bool loading;
   final VoidCallback? onPressed;
   @override
@@ -144,7 +132,7 @@ class _SocialButton extends StatelessWidget {
                 width: 20,
                 height: 20,
                 child: CircularProgressIndicator(strokeWidth: 2))
-            : Icon(icon, size: 20),
+            : icon,
         label: Text(label),
         style: OutlinedButton.styleFrom(
             minimumSize: const Size(48, 52),
@@ -153,6 +141,65 @@ class _SocialButton extends StatelessWidget {
             side: const BorderSide(color: NeuroFitTokens.borderTop),
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16))),
+      );
+}
+
+class _GoogleBrandMark extends StatelessWidget {
+  const _GoogleBrandMark();
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(
+        width: 20,
+        height: 20,
+        child: CustomPaint(painter: _GoogleBrandPainter()),
+      );
+}
+
+class _GoogleBrandPainter extends CustomPainter {
+  const _GoogleBrandPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(2, 2, size.width - 4, size.height - 4);
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.4
+      ..strokeCap = StrokeCap.butt;
+    for (final segment in const [
+      (color: Color(0xFF4285F4), start: -0.785398, sweep: 1.570796),
+      (color: Color(0xFF34A853), start: 0.785398, sweep: 1.570796),
+      (color: Color(0xFFFBBC05), start: 2.356194, sweep: 1.570796),
+      (color: Color(0xFFEA4335), start: 3.926991, sweep: 1.570796),
+    ]) {
+      canvas.drawArc(rect, segment.start, segment.sweep, false,
+          stroke..color = segment.color);
+    }
+    canvas.drawLine(
+      Offset(size.width * .49, size.height * .5),
+      Offset(size.width - 1.5, size.height * .5),
+      Paint()
+        ..color = const Color(0xFF4285F4)
+        ..strokeWidth = 3.4,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _GoogleBrandPainter oldDelegate) => false;
+}
+
+class _FacebookBrandMark extends StatelessWidget {
+  const _FacebookBrandMark();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 20,
+        height: 20,
+        decoration: const BoxDecoration(
+          color: Color(0xFF0866FF),
+          shape: BoxShape.circle,
+        ),
+        alignment: Alignment.center,
+        child: const Icon(Icons.facebook, color: Colors.white, size: 15),
       );
 }
 

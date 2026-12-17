@@ -60,14 +60,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
-  Future<void> _handleAppleSignIn() async {
-    final authProvider = context.read<AuthProvider>();
-    await authProvider.signInWithApple();
-    if (authProvider.error == null && authProvider.isAuthenticated && mounted) {
-      _goAfterAuth(authProvider);
-    }
-  }
-
   Future<void> _handleFacebookSignIn() async {
     final authProvider = context.read<AuthProvider>();
     await authProvider.signInWithFacebook();
@@ -93,10 +85,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       title: 'Create your account',
       subtitle: 'Join NeuroFit and start your journey to a healthier you.',
       onGoogleSignIn: _handleGoogleSignIn,
-      onAppleSignIn: _handleAppleSignIn,
       onFacebookSignIn: _handleFacebookSignIn,
       googleLoading: authProvider.isLoading,
-      appleLoading: authProvider.isLoading,
       facebookLoading: authProvider.isLoading,
       primaryAction: AuthPrimaryButton(
         label: 'Sign Up',

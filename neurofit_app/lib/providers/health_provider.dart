@@ -7,9 +7,12 @@ import '../services/health_connect_service.dart';
 import '../training/training_store.dart';
 
 class HealthProvider extends ChangeNotifier {
-  HealthProvider({TrainingStore? trainingStore}) : _training = trainingStore;
+  HealthProvider(
+      {TrainingStore? trainingStore, HealthConnectService? healthService})
+      : _training = trainingStore,
+        _healthService = healthService ?? HealthConnectService();
 
-  final HealthConnectService _healthService = HealthConnectService();
+  final HealthConnectService _healthService;
 
   /// Canonical store for readiness. Readiness previously lived only in the
   /// legacy workout store, so Progress, the weekly recalibration and this
@@ -22,6 +25,8 @@ class HealthProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _isConnected = false;
   bool _isAvailable = false;
+  bool _platformAvailable = false;
+  int _grantedHealthPermissions = 0;
   bool _syncEnabled = true;
   bool _healthDataConsent = false;
   String? _activeUserId;
@@ -32,6 +37,10 @@ class HealthProvider extends ChangeNotifier {
   List<ReadinessScore> get readinessHistory => _readinessHistory;
   bool get isLoading => _isLoading;
   bool get isConnected => _isConnected;
+  bool get isAvailableOnDevice => _platformAvailable;
+  bool get hasPartialHealthPermissions =>
+      _grantedHealthPermissions > 0 &&
+      _grantedHealthPermissions < _healthService.requestedPermissionCount;
   bool get syncEnabled => _syncEnabled && _healthDataConsent;
   bool get hasHealthDataConsent => _healthDataConsent;
 
@@ -63,8 +72,18 @@ class HealthProvider extends ChangeNotifier {
   }
 
   String get connectionStatus {
-    if (!_isAvailable) return 'Health Connect is unavailable on this device.';
-    if (!_isConnected) return 'Health permissions are not granted.';
+    if (!_platformAvailable) {
+      return 'Install or enable Health Connect on this Android device.';
+    }
+    if (!_healthDataConsent) {
+      return 'Health data access is not enabled. Turn on Health Connect sync in Profile.';
+    }
+    if (!_isAvailable || !_isConnected) {
+      return 'Health permissions are not granted. Review them in Profile or Android Health Connect settings.';
+    }
+    if (_grantedHealthPermissions < _healthService.requestedPermissionCount) {
+      return 'Some Health Connect permissions are missing. Grant the signals you want to use in Profile or Android Health Connect settings.';
+    }
     if (_readinessScore?.score == null) {
       return 'No recent readiness signals are available.';
     }
@@ -88,12 +107,13 @@ class HealthProvider extends ChangeNotifier {
         ? prefs.getBool('neurofit_health_data_consent_$uid') ?? false
         : false;
 
-    _isAvailable = _syncEnabled &&
-        _healthDataConsent &&
-        await _healthService.isAvailable();
+    _platformAvailable = await _healthService.isAvailable();
+    _isAvailable = _syncEnabled && _healthDataConsent && _platformAvailable;
     _isConnected = false;
+    _grantedHealthPermissions = 0;
     if (_isAvailable) {
       _isConnected = await _healthService.requestPermissions();
+      _grantedHealthPermissions = _healthService.grantedPermissionCount;
       if (_isConnected) await refreshReadinessScore();
     }
 
@@ -106,6 +126,7 @@ class HealthProvider extends ChangeNotifier {
     if (!enabled) {
       _isConnected = false;
       _isAvailable = false;
+      _grantedHealthPermissions = 0;
       _readinessScore = null;
       notifyListeners();
       return;
@@ -125,6 +146,7 @@ class HealthProvider extends ChangeNotifier {
     if (!accepted) {
       _isConnected = false;
       _isAvailable = false;
+      _grantedHealthPermissions = 0;
       _readinessScore = null;
       _biometricHistory = [];
       _hrvSeries = [];
@@ -150,6 +172,8 @@ class HealthProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _readinessScore = await _healthService.calculateReadinessScore();
+      _grantedHealthPermissions = _healthService.grantedPermissionCount;
+      _isConnected = _healthService.hasAnyPermission;
       if (_readinessScore?.score != null) {
         final localUserId =
             TrainingStore.accountIdFor(_activeUserId ?? _currentUid);
@@ -204,6 +228,8 @@ class HealthProvider extends ChangeNotifier {
         startDate: startDate,
         endDate: endDate,
       );
+      _grantedHealthPermissions = _healthService.grantedPermissionCount;
+      _isConnected = _healthService.hasAnyPermission;
     } catch (_) {
       _biometricHistory = [];
       _hrvSeries = [];

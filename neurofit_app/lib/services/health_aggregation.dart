@@ -78,7 +78,7 @@ class BiometricAggregate {
   final double? hrv;
   final double? heartRate;
   final double? restingHeartRate;
-  final int sleepMinutes;
+  final int? sleepMinutes;
   final int deepSleepMinutes;
   final int remSleepMinutes;
   final int lightSleepMinutes;
@@ -107,20 +107,31 @@ class BiometricAggregate {
   /// True when the platform returned nothing usable.
   bool get isEmpty => signalsUsed.isEmpty;
 
-  double? get sleepHours => sleepMinutes > 0 ? sleepMinutes / 60.0 : null;
+  double? get sleepHours =>
+      sleepMinutes != null && sleepMinutes! > 0 ? sleepMinutes! / 60.0 : null;
 
   /// Total staged sleep. Stages are reported separately from [sleepMinutes]
   /// because a platform may supply one, the other, or both.
-  int get stagedSleepMinutes =>
-      deepSleepMinutes + remSleepMinutes + lightSleepMinutes;
+  int? get stagedSleepMinutes {
+    if (deepSleepMinutes == 0 &&
+        remSleepMinutes == 0 &&
+        lightSleepMinutes == 0) {
+      return null;
+    }
+    return deepSleepMinutes + remSleepMinutes + lightSleepMinutes;
+  }
 
   /// Share of staged sleep spent in deep sleep, 0..1, or null when unknown.
-  double? get deepSleepShare =>
-      stagedSleepMinutes > 0 ? deepSleepMinutes / stagedSleepMinutes : null;
+  double? get deepSleepShare {
+    final total = stagedSleepMinutes;
+    return total != null && total > 0 ? deepSleepMinutes / total : null;
+  }
 
   /// Share of staged sleep spent in REM, 0..1, or null when unknown.
-  double? get remSleepShare =>
-      stagedSleepMinutes > 0 ? remSleepMinutes / stagedSleepMinutes : null;
+  double? get remSleepShare {
+    final total = stagedSleepMinutes;
+    return total != null && total > 0 ? remSleepMinutes / total : null;
+  }
 }
 
 /// Reduce one window of samples to a single [BiometricAggregate].
@@ -190,7 +201,9 @@ BiometricAggregate aggregateHealthSamples(
     hrv: hrv,
     heartRate: mean(HealthSignal.heartRate),
     restingHeartRate: mean(HealthSignal.restingHeartRate),
-    sleepMinutes: minutes[HealthSignal.sleepAsleep] ?? 0,
+    sleepMinutes: seen.contains(HealthSignal.sleepAsleep)
+        ? minutes[HealthSignal.sleepAsleep]
+        : null,
     deepSleepMinutes: minutes[HealthSignal.sleepDeep] ?? 0,
     remSleepMinutes: minutes[HealthSignal.sleepRem] ?? 0,
     lightSleepMinutes: minutes[HealthSignal.sleepLight] ?? 0,

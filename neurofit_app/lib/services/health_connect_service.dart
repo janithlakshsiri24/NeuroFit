@@ -9,9 +9,16 @@ import 'api_service.dart';
 import '../models/readiness_score.dart';
 
 class HealthConnectService {
-  final Health _health = Health();
+  HealthConnectService({Health? health}) : _health = health ?? Health();
+
+  final Health _health;
   final ApiService _api = ApiService();
-  bool _authorized = false;
+  Set<HealthDataType> _grantedTypes = {};
+
+  int get grantedPermissionCount => _grantedTypes.length;
+  int get requestedPermissionCount => readTypes.length;
+  bool get hasAnyPermission => _grantedTypes.isNotEmpty;
+  bool get hasAllPermissions => _grantedTypes.length == readTypes.length;
 
   Future<bool> isAvailable() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
@@ -41,13 +48,53 @@ class HealthConnectService {
     HealthDataType.ACTIVE_ENERGY_BURNED: HealthSignal.activeEnergy,
   };
 
-  Future<bool> requestPermissions() async {
-    if (!await isAvailable()) return false;
+  /// Re-check each grant separately. Health Connect permissions are granular
+  /// and may be revoked while the app is running.
+  Future<bool> refreshPermissions() async {
+    if (!await isAvailable()) {
+      _grantedTypes = {};
+      return false;
+    }
     final types = readTypes.keys.toList();
     final permissions = types.map((_) => HealthDataAccess.READ).toList();
-    _authorized =
-        await _health.requestAuthorization(types, permissions: permissions);
-    return _authorized;
+    final granted = <HealthDataType>{};
+    for (var i = 0; i < types.length; i++) {
+      try {
+        if (await _health.hasPermissions(
+              [types[i]],
+              permissions: [permissions[i]],
+            ) ==
+            true) {
+          granted.add(types[i]);
+        }
+      } catch (_) {
+        // A concurrent revoke or Health Connect error is treated as no grant.
+      }
+    }
+    _grantedTypes = granted;
+    return hasAnyPermission;
+  }
+
+  /// Request only missing data types, then re-read the actual grants.
+  /// A partial grant remains useful; reads are limited to granted types.
+  Future<bool> requestPermissions() async {
+    if (!await isAvailable()) {
+      _grantedTypes = {};
+      return false;
+    }
+    await refreshPermissions();
+    final missing =
+        readTypes.keys.where((type) => !_grantedTypes.contains(type)).toList();
+    if (missing.isEmpty) return true;
+    try {
+      await _health.requestAuthorization(
+        missing,
+        permissions: List.filled(missing.length, HealthDataAccess.READ),
+      );
+    } catch (_) {
+      // Read back grants even if the request reports a partial/denied result.
+    }
+    return refreshPermissions();
   }
 
   /// Translate platform points into the neutral samples the aggregation takes.
@@ -95,11 +142,14 @@ class HealthConnectService {
     required DateTime startDate,
     required DateTime endDate,
   }) async {
-    if (!_authorized && !await requestPermissions()) return const [];
-    final points = await _health.getHealthDataFromTypes(
+    if (!await refreshPermissions() ||
+        !_grantedTypes.contains(HealthDataType.HEART_RATE_VARIABILITY_RMSSD)) {
+      return const [];
+    }
+    final points = await _readPoints(
       types: const [HealthDataType.HEART_RATE_VARIABILITY_RMSSD],
-      startTime: startDate,
-      endTime: endDate,
+      startDate: startDate,
+      endDate: endDate,
     );
     final samples = samplesFrom(_health.removeDuplicates(points))
         .where((sample) => sample.value != null)
@@ -124,11 +174,11 @@ class HealthConnectService {
     required DateTime startDate,
     required DateTime endDate,
   }) async {
-    if (!_authorized && !await requestPermissions()) return null;
-    final points = await _health.getHealthDataFromTypes(
-      types: readTypes.keys.toList(),
-      startTime: startDate,
-      endTime: endDate,
+    if (!await refreshPermissions()) return null;
+    final points = await _readPoints(
+      types: _grantedTypes.toList(),
+      startDate: startDate,
+      endDate: endDate,
     );
     return aggregateHealthSamples(
       samplesFrom(_health.removeDuplicates(points)),
@@ -141,15 +191,19 @@ class HealthConnectService {
     DateTime? now,
     int windowDays = 7,
   }) async {
-    if (!_authorized && !await requestPermissions()) return null;
-    final end = now ?? DateTime.now();
-    final points = await _health.getHealthDataFromTypes(
-      types: const [
+    if (!await refreshPermissions()) return null;
+    final trendTypes = <HealthDataType>{
+      if (_grantedTypes.contains(HealthDataType.HEART_RATE_VARIABILITY_RMSSD))
         HealthDataType.HEART_RATE_VARIABILITY_RMSSD,
+      if (_grantedTypes.contains(HealthDataType.RESTING_HEART_RATE))
         HealthDataType.RESTING_HEART_RATE,
-      ],
-      startTime: end.subtract(Duration(days: windowDays)),
-      endTime: end,
+    };
+    if (trendTypes.isEmpty) return null;
+    final end = now ?? DateTime.now();
+    final points = await _readPoints(
+      types: trendTypes.toList(),
+      startDate: end.subtract(Duration(days: windowDays)),
+      endDate: end,
     );
     return computeRecoveryTrends(
       samples: samplesFrom(_health.removeDuplicates(points)),
@@ -197,6 +251,25 @@ class HealthConnectService {
         stress: point.stressScore,
         date: point.timestamp,
       );
+    }
+  }
+
+  Future<List<HealthDataPoint>> _readPoints({
+    required List<HealthDataType> types,
+    required DateTime startDate,
+    required DateTime endDate,
+  }) async {
+    if (types.isEmpty) return const [];
+    try {
+      return await _health.getHealthDataFromTypes(
+        types: types,
+        startTime: startDate,
+        endTime: endDate,
+      );
+    } catch (_) {
+      // Permissions can be revoked between the pre-read check and the query.
+      await refreshPermissions();
+      return const [];
     }
   }
 }

@@ -517,8 +517,10 @@ class UiHeroCtaCard extends StatelessWidget {
 }
 
 class UiMovementPreviewCard extends StatelessWidget {
-  const UiMovementPreviewCard({super.key, this.onConfirm});
+  const UiMovementPreviewCard(
+      {super.key, this.onConfirm, this.actionLabel = 'Preview'});
   final VoidCallback? onConfirm;
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -540,7 +542,7 @@ class UiMovementPreviewCard extends StatelessWidget {
               right: NeuroFitUiSpace.s3,
               bottom: NeuroFitUiSpace.s3,
               child: UiPillButton(
-                  label: 'Preview',
+                  label: actionLabel,
                   icon: Icons.play_arrow_rounded,
                   variant: UiButtonVariant.ghost,
                   height: NeuroFitUiSpace.buttonCompactHeight,

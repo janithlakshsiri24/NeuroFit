@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Local Offline Mode'), findsOneWidget);
-    expect(find.text('Health Connect Disconnected'), findsOneWidget);
+    expect(find.text('Health Connect Unavailable'), findsOneWidget);
     expect(find.text('Endurance'), findsOneWidget);
     expect(find.text('Completed sessions'), findsOneWidget);
     expect(find.text('Readiness days'), findsOneWidget);

@@ -27,6 +27,7 @@ void main() {
       expect(result.signalsMissing, hasLength(HealthSignal.values.length));
       expect(result.signalsMissing, contains('respiratory_rate'));
       expect(result.hrv, isNull);
+      expect(result.sleepMinutes, isNull);
       expect(result.sleepHours, isNull);
       expect(result.timestamp, _day);
     });
@@ -186,8 +187,12 @@ void main() {
       // A device reporting hourly must not outweigh one reporting nightly.
       final samples = <HealthSample>[
         for (var hour = 0; hour < 10; hour++)
-          _point(HealthSignal.hrv, 20,
-              _day.subtract(const Duration(days: 1)).add(Duration(hours: hour))),
+          _point(
+              HealthSignal.hrv,
+              20,
+              _day
+                  .subtract(const Duration(days: 1))
+                  .add(Duration(hours: hour))),
         _point(HealthSignal.hrv, 60, _day.subtract(const Duration(days: 2))),
         _point(HealthSignal.hrv, 40, _day),
       ];

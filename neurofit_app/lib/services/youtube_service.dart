@@ -101,7 +101,9 @@ class YouTubeService {
       videos: const [],
       searchUrl: networkResult?.searchUrl ?? fallbackUrl,
       message: networkResult?.message ??
-          'No saved tutorial is available offline. Connect to the internet to load videos.',
+          (_apiKey.trim().isEmpty
+              ? 'YouTube is offline or this build has no API key. Rebuild with YOUTUBE_API_KEY configured and connect to the internet to load an embedded tutorial.'
+              : 'No saved tutorial is available offline. Connect to the internet to load videos.'),
     );
   }
 
@@ -121,8 +123,9 @@ class YouTubeService {
       return YouTubeGuidanceResult(
           videos: const [],
           searchUrl: fallbackUrl,
-          message:
-              'Direct YouTube search is unavailable. Trying the app server.');
+          message: response.statusCode == 403
+              ? 'YouTube denied this search. Check that Data API v3 is enabled, the key is allowed for this app, and quota remains.'
+              : 'YouTube search failed (HTTP ${response.statusCode}). Check the connection and API key configuration.');
     }
     return _parseYouTubeResponse(response.body, fallbackUrl);
   }
@@ -130,14 +133,13 @@ class YouTubeService {
   Future<YouTubeGuidanceResult> _searchBackend(
       String query, String? issue, String fallbackUrl) async {
     final headers = await _backendHeadersProvider();
-    final response = await _client
-        .get(
-          Uri.parse('$_apiBaseUrl/guidance/videos').replace(queryParameters: {
-            'exercise': query,
-            if (issue != null) 'issue': issue,
-          }),
-          headers: headers,
-        );
+    final response = await _client.get(
+      Uri.parse('$_apiBaseUrl/guidance/videos').replace(queryParameters: {
+        'exercise': query,
+        if (issue != null) 'issue': issue,
+      }),
+      headers: headers,
+    );
     if (response.statusCode != 200) {
       return YouTubeGuidanceResult(
           videos: const [],

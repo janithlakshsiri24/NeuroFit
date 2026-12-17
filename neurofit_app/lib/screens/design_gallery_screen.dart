@@ -16,12 +16,9 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
   String _selectedChip = 'Selected';
   int _selectedTab = 0;
   bool _previewRecovered = false;
-
-  void _message(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  bool _darkActionSelected = false;
+  bool _secondaryActionSelected = false;
+  bool _notificationsEnabled = true;
 
   void _openTab(int index) {
     if (index == 2) {
@@ -43,8 +40,21 @@ class _DesignGalleryScreenState extends State<DesignGalleryScreen> {
               selectedChip: _selectedChip,
               onChipSelected: (value) => setState(() => _selectedChip = value),
               previewRecovered: _previewRecovered,
-              onPreviewAction: (message) => _message(message),
-              onRetryPreview: () => setState(() => _previewRecovered = true),
+              darkActionSelected: _darkActionSelected,
+              secondaryActionSelected: _secondaryActionSelected,
+              notificationsEnabled: _notificationsEnabled,
+              onPrimaryAction: () => _openTab(1),
+              onDarkAction: () =>
+                  setState(() => _darkActionSelected = !_darkActionSelected),
+              onSecondaryAction: () => setState(
+                  () => _secondaryActionSelected = !_secondaryActionSelected),
+              onNotificationToggle: () => setState(
+                  () => _notificationsEnabled = !_notificationsEnabled),
+              onStatsAction: () => _openTab(3),
+              onHeroAction: () => _openTab(1),
+              onMovementAction: () => _openTab(2),
+              onRetryPreview: () =>
+                  setState(() => _previewRecovered = !_previewRecovered),
             ),
           ),
           bottomNavigationBar: UiFloatingTabBar(
@@ -77,14 +87,32 @@ class _GalleryContent extends StatelessWidget {
     required this.selectedChip,
     required this.onChipSelected,
     required this.previewRecovered,
-    required this.onPreviewAction,
+    required this.darkActionSelected,
+    required this.secondaryActionSelected,
+    required this.notificationsEnabled,
+    required this.onPrimaryAction,
+    required this.onDarkAction,
+    required this.onSecondaryAction,
+    required this.onNotificationToggle,
+    required this.onStatsAction,
+    required this.onHeroAction,
+    required this.onMovementAction,
     required this.onRetryPreview,
   });
 
   final String selectedChip;
   final ValueChanged<String> onChipSelected;
   final bool previewRecovered;
-  final ValueChanged<String> onPreviewAction;
+  final bool darkActionSelected;
+  final bool secondaryActionSelected;
+  final bool notificationsEnabled;
+  final VoidCallback onPrimaryAction;
+  final VoidCallback onDarkAction;
+  final VoidCallback onSecondaryAction;
+  final VoidCallback onNotificationToggle;
+  final VoidCallback onStatsAction;
+  final VoidCallback onHeroAction;
+  final VoidCallback onMovementAction;
   final VoidCallback onRetryPreview;
 
   @override
@@ -97,7 +125,7 @@ class _GalleryContent extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                   UiText('Design Gallery', style: UiTextStyle.title1),
-                  UiText('Interactive component previews',
+                  UiText('Interactive components · tap to try',
                       style: UiTextStyle.caption,
                       color: NeuroFitUiTokens.inkMuted),
                 ])),
@@ -141,18 +169,19 @@ class _GalleryContent extends StatelessWidget {
                     UiPillButton(
                         label: 'Primary action',
                         icon: Icons.play_arrow_rounded,
-                        onPressed: () => onPreviewAction(
-                            'Primary action preview selected.')),
+                        onPressed: onPrimaryAction),
                     UiPillButton(
-                        label: 'Dark action',
+                        label: darkActionSelected
+                            ? 'Dark action · selected'
+                            : 'Dark action',
                         variant: UiButtonVariant.dark,
-                        onPressed: () =>
-                            onPreviewAction('Dark action preview selected.')),
+                        onPressed: onDarkAction),
                     UiPillButton(
-                        label: 'Secondary',
+                        label: secondaryActionSelected
+                            ? 'Secondary · selected'
+                            : 'Secondary',
                         variant: UiButtonVariant.ghost,
-                        onPressed: () => onPreviewAction(
-                            'Secondary action preview selected.')),
+                        onPressed: onSecondaryAction),
                     UiChip(
                         label: 'Selected',
                         selected: selectedChip == 'Selected',
@@ -164,10 +193,11 @@ class _GalleryContent extends StatelessWidget {
                     const UiBadge(label: 'Preview badge'),
                     UiIconButton(
                         icon: Icons.notifications_none_rounded,
-                        label: 'Preview notification action',
-                        showDot: true,
-                        onPressed: () => onPreviewAction(
-                            'Notification icon preview pressed.')),
+                        label: notificationsEnabled
+                            ? 'Turn gallery notification indicator off'
+                            : 'Turn gallery notification indicator on',
+                        showDot: notificationsEnabled,
+                        onPressed: onNotificationToggle),
                   ])),
           _section(
               'Surfaces and stats',
@@ -183,10 +213,9 @@ class _GalleryContent extends StatelessWidget {
                     (value: '—', label: 'Form checks')
                   ],
                   progress: previewRecovered ? .5 : 0,
-                  progressLabel: 'Preview only · no personal data',
-                  actionLabel: 'Preview action',
-                  onAction: () => onPreviewAction(
-                      'Stats-card action is a design preview only.'),
+                  progressLabel: 'Sample values · no personal data',
+                  actionLabel: 'Open Activity',
+                  onAction: onStatsAction,
                 ),
                 const SizedBox(height: NeuroFitUiSpace.s3),
                 const Row(children: [
@@ -226,13 +255,12 @@ class _GalleryContent extends StatelessWidget {
               Column(children: [
                 UiHeroCtaCard(
                     title: 'Start a workout',
-                    caption: 'Primary action component preview',
-                    onTap: () => onPreviewAction(
-                        'In the app, this card starts the recommended workout.')),
+                    caption: 'Open workout plans',
+                    onTap: onHeroAction),
                 const SizedBox(height: NeuroFitUiSpace.s3),
                 UiMovementPreviewCard(
-                    onConfirm: () =>
-                        onPreviewAction('Movement preview action selected.')),
+                    actionLabel: 'Open Vision Coach',
+                    onConfirm: onMovementAction),
               ])),
           _section(
               'Loading and feedback states',

@@ -172,7 +172,6 @@ class _ReadinessHubScreenState extends State<ReadinessHubScreen> {
         .length;
     final hasHistory = completedSessions + readinessDays > 0;
     final localMode = auth.isDemoMode ||
-        !health.isConnected ||
         (plan?.tags.contains('Offline') ?? false) ||
         store.pending > 0 ||
         store.syncMessage != null;
@@ -215,11 +214,17 @@ class _ReadinessHubScreenState extends State<ReadinessHubScreen> {
                     : Icons.cloud_done_outlined,
               ),
               UiBadge(
-                label: !health.isConnected
-                    ? 'Health Connect Disconnected'
-                    : score?.score == null
-                        ? 'Health Connect Connected'
-                        : 'Health Connect Synced',
+                label: !health.isAvailableOnDevice
+                    ? 'Health Connect Unavailable'
+                    : !health.hasHealthDataConsent
+                        ? 'Health Setup Needed'
+                        : !health.isConnected
+                            ? 'Health Permission Needed'
+                            : health.hasPartialHealthPermissions
+                                ? 'Health Permissions Partial'
+                                : score?.score == null
+                                    ? 'Health Connect Connected'
+                                    : 'Health Connect Synced',
                 icon: !health.isConnected
                     ? Icons.heart_broken_outlined
                     : Icons.favorite_outline_rounded,

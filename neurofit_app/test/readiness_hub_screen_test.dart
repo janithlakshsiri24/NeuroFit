@@ -63,7 +63,7 @@ void main() {
     );
     expect(find.text('Riley'), findsOneWidget);
     expect(find.text('Local Mode'), findsOneWidget);
-    expect(find.text('Health Connect Disconnected'), findsOneWidget);
+    expect(find.text('Health Connect Unavailable'), findsOneWidget);
     expect(find.text('78'), findsOneWidget);
     expect(find.text('Balanced circuit'), findsWidgets);
     expect(find.text('Completed sessions'), findsOneWidget);
